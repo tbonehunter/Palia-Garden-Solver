@@ -1,0 +1,28 @@
+# .gitignore - Palia Garden Solver
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+*.egg
+
+# Build output (keep dist/*.zip for distribution, ignore intermediates)
+dist/PaliaGardenSolver/
+
+# Local-only directories
+.DoNotUse/
+
+# Virtual environments
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+._*

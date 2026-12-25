@@ -1,0 +1,52 @@
+# analysis.py - Check a finished layout against the buff rules
+"""Independent of the solver, so it can verify the solver's own results as
+well as layouts pasted in from the planner."""
+from __future__ import annotations
+
+from crops import CROPS, NEED
+from geometry import border, neighbours
+
+
+def receives(layout, tile, buff, dims):
+    """Does the single-tile crop at `tile` receive `buff`?"""
+    own = layout.grid[tile]
+    for n in neighbours(tile, *dims):
+        k = layout.grid.get(n)
+        if k and k != own and CROPS[k].buff == buff:
+            return True
+    return False
+
+
+def big_givers(layout, cells, buff, dims):
+    return sum(1 for n in border(cells, *dims)
+               if n in layout.grid and CROPS[layout.grid[n]].size == 1
+               and CROPS[layout.grid[n]].buff == buff)
+
+
+def analyse(layout, buffs, dims):
+    """Per buff: tiles receiving it, total tiles, and a list of gaps."""
+    big_cells = {t for _, cells in layout.big for t in cells}
+    singles = [t for t in layout.grid if t not in big_cells]
+    total = len(layout.grid)
+    report = {}
+    for b in buffs:
+        got, gaps = 0, []
+        for t in singles:
+            if receives(layout, t, b, dims):
+                got += 1
+            else:
+                gaps.append(f"row {t[0] + 1} col {t[1] + 1} {CROPS[layout.grid[t]].name}")
+        for k, cells in layout.big:
+            g = big_givers(layout, cells, b, dims)
+            if g >= NEED[CROPS[k].size]:
+                got += len(cells)
+            else:
+                r, c = cells[0]
+                gaps.append(f"{CROPS[k].name} at row {r + 1} col {c + 1} "
+                            f"({g}/{NEED[CROPS[k].size]} givers)")
+        report[b] = (got, total, gaps)
+    touching = sorted({(min(t, n), max(t, n)) for t in singles
+                       for n in neighbours(t, *dims)
+                       if n in layout.grid and n not in big_cells
+                       and layout.grid[n] == layout.grid[t]})
+    return report, touching

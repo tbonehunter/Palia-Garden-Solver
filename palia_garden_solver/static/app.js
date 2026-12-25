@@ -1,0 +1,436 @@
+// app.js - Palia Garden Solver page logic
+// Builds the form from /api/meta, sends jobs to the local server, polls for
+// progress and draws the result. All checking of values happens on the
+// server too; the checks here are only to give quicker feedback.
+"use strict";
+
+const GRID_SIZE = 6;        // plot editor is GRID_SIZE x GRID_SIZE plots
+const POLL_MS = 800;
+const $ = (id) => document.getElementById(id);
+
+let meta = null;            // crops, buffs, fertilisers from the server
+let plotsOn = new Set();    // "r,c" keys of plots switched on in the editor
+let shapeLocked = false;    // true when the shape comes from a planner code
+let currentJob = null;
+let pollTimer = null;
+
+// ---------------------------------------------------------------- helpers
+function el(tag, attrs = {}, text = "") {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else e.setAttribute(k, v);
+  }
+  if (text !== "") e.textContent = text;
+  return e;
+}
+
+function buffChip(buff) {
+  const name = meta.buffs.find((b) => b.key === buff)?.name || buff;
+  return el("span", { class: `chip buff-${buff}` }, name);
+}
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
+  return data;
+}
+
+function showError(msg) { $("form-error").textContent = msg || ""; }
+
+// ---------------------------------------------------------- form building
+function buildPlotGrid() {
+  const grid = $("plot-grid");
+  grid.innerHTML = "";
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const b = el("button", { type: "button", "data-key": `${r},${c}`,
+                               "aria-label": `Plot row ${r + 1}, column ${c + 1}` });
+      b.addEventListener("click", () => {
+        if (shapeLocked) return;
+        const k = b.dataset.key;
+        plotsOn.has(k) ? plotsOn.delete(k) : plotsOn.add(k);
+        refreshPlotGrid();
+      });
+      grid.appendChild(b);
+    }
+  }
+}
+
+function refreshPlotGrid() {
+  for (const b of $("plot-grid").children) b.classList.toggle("on", plotsOn.has(b.dataset.key));
+  $("plot-grid").classList.toggle("locked", shapeLocked);
+  const want = Number($("plots").value);
+  const n = plotsOn.size;
+  $("shape-count").textContent = shapeLocked
+    ? `Shape from the planner code: ${n} plots.`
+    : `${n} plot${n === 1 ? "" : "s"} placed` + (n !== want ? ` (you said ${want})` : "") + ".";
+}
+
+function setShape(shape) {
+  plotsOn = new Set();
+  shape.split("/").forEach((line, r) =>
+    [...line].forEach((ch, c) => { if (ch === "#") plotsOn.add(`${r},${c}`); }));
+  refreshPlotGrid();
+}
+
+function shapeString() {
+  if (!plotsOn.size) return "";
+  const pts = [...plotsOn].map((k) => k.split(",").map(Number));
+  const r0 = Math.min(...pts.map((p) => p[0])), r1 = Math.max(...pts.map((p) => p[0]));
+  const c0 = Math.min(...pts.map((p) => p[1])), c1 = Math.max(...pts.map((p) => p[1]));
+  const rows = [];
+  for (let r = r0; r <= r1; r++) {
+    let line = "";
+    for (let c = c0; c <= c1; c++) line += plotsOn.has(`${r},${c}`) ? "#" : ".";
+    rows.push(line);
+  }
+  return rows.join("/");
+}
+
+function buildBigTable() {
+  const body = $("big-table").querySelector("tbody");
+  for (const crop of meta.bigs) {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, crop.key));
+    tr.appendChild(el("td", {}, crop.name));
+    tr.appendChild(el("td", {}, `${crop.size}x${crop.size}`));
+    const tdBuff = el("td"); tdBuff.appendChild(buffChip(crop.buff)); tr.appendChild(tdBuff);
+    const td = el("td");
+    td.appendChild(el("input", { type: "number", min: "0", max: "25", value: "0",
+                                 "data-big": crop.key, "aria-label": `How many ${crop.name}` }));
+    tr.appendChild(td);
+    body.appendChild(tr);
+  }
+}
+
+function buildBuffTable() {
+  const body = $("buff-table").querySelector("tbody");
+  for (const b of meta.buffs) {
+    const tr = el("tr");
+    const tdName = el("td"); tdName.appendChild(buffChip(b.key)); tr.appendChild(tdName);
+    const req = el("input", { type: "checkbox", "data-req": b.key, "aria-label": `${b.name} required` });
+    const tdReq = el("td", { class: "center" }); tdReq.appendChild(req); tr.appendChild(tdReq);
+    const sel = el("select", { "data-rank": b.key, "aria-label": `${b.name} rank` });
+    sel.appendChild(el("option", { value: "" }, "not ranked"));
+    for (let i = 1; i <= meta.buffs.length; i++) sel.appendChild(el("option", { value: String(i) }, String(i)));
+    const tdRank = el("td"); tdRank.appendChild(sel); tr.appendChild(tdRank);
+    req.addEventListener("change", refreshBuffTable);
+    body.appendChild(tr);
+  }
+  // sensible defaults: water and weed required, harvest ranked first
+  document.querySelector('[data-req="water"]').checked = true;
+  document.querySelector('[data-req="weed"]').checked = true;
+  document.querySelector('[data-rank="harvest"]').value = "1";
+  refreshBuffTable();
+}
+
+function refreshBuffTable() {
+  const reqBoxes = [...document.querySelectorAll("[data-req]")];
+  const count = reqBoxes.filter((x) => x.checked).length;
+  for (const box of reqBoxes) {
+    box.disabled = !box.checked && count >= 2;
+    const sel = document.querySelector(`[data-rank="${box.dataset.req}"]`);
+    sel.disabled = box.checked;
+    if (box.checked) sel.value = "";
+  }
+}
+
+function buildCropTable() {
+  const body = $("crop-table").querySelector("tbody");
+  for (const crop of meta.singles) {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, crop.key));
+    tr.appendChild(el("td", {}, crop.name));
+    const tdBuff = el("td"); tdBuff.appendChild(buffChip(crop.buff)); tr.appendChild(tdBuff);
+    const never = el("input", { type: "checkbox", "data-never": crop.key, "aria-label": `Never use ${crop.name}` });
+    const once = el("input", { type: "checkbox", "data-once": crop.key, "aria-label": `Use ${crop.name} at least once` });
+    never.addEventListener("change", () => { if (never.checked) once.checked = false; });
+    once.addEventListener("change", () => { if (once.checked) never.checked = false; });
+    for (const box of [never, once]) {
+      const td = el("td", { class: "center" }); td.appendChild(box); tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+}
+
+function buildFertSelect() {
+  for (const f of meta.fertilisers) $("fert").appendChild(el("option", { value: f.key }, f.name));
+}
+
+// ----------------------------------------------------- starting point modes
+function startMode() {
+  const start = document.querySelector('input[name="start"]:checked').value;
+  return start === "new" ? "new" : document.querySelector('input[name="codemode"]:checked').value;
+}
+
+function refreshMode() {
+  const mode = startMode();
+  const fromCode = mode !== "new";
+  $("code-box").hidden = !fromCode;
+  $("shape-section").hidden = mode === "check" || mode === "keep";
+  $("big-section").hidden = mode === "check";
+  $("crop-section").hidden = mode === "check";
+  $("output-section").hidden = mode === "check";
+  for (const inp of document.querySelectorAll("[data-big]")) inp.disabled = mode === "keep";
+  $("auto-shape").disabled = fromCode;
+  $("plots").disabled = fromCode;
+  shapeLocked = fromCode;
+  if (!fromCode) $("code-info").textContent = "";
+  $("shape-editor").hidden = $("auto-shape").checked && !fromCode;
+  $("go").textContent = mode === "check" ? "Check layout" : "Design garden";
+  refreshPlotGrid();
+}
+
+let decodeTimer = null;
+function onCodeInput() {
+  clearTimeout(decodeTimer);
+  decodeTimer = setTimeout(loadCode, 400);
+}
+
+async function loadCode() {
+  const code = $("code").value.trim();
+  if (!code) { $("code-info").textContent = ""; return; }
+  try {
+    const info = await api("/api/decode", { code });
+    setShape(info.shape);
+    $("plots").value = info.plots;
+    for (const inp of document.querySelectorAll("[data-big]")) inp.value = info.big[inp.dataset.big] || 0;
+    $("fert").value = info.fert || "";
+    $("level").value = info.level || "";
+    const big = Object.entries(info.big).map(([k, n]) => `${n} ${k}`).join(", ") || "no trees or bushes";
+    $("code-info").textContent = `Read OK: ${info.plots} plots, ${big}` +
+      (info.level ? `, Gardening level ${info.level}` : "") + ".";
+    showError("");
+  } catch (e) {
+    $("code-info").textContent = "";
+    showError(e.message);
+  }
+}
+
+// -------------------------------------------------------------- submitting
+function collect() {
+  const mode = startMode();
+  const ranked = [...document.querySelectorAll("[data-rank]")]
+    .filter((s) => s.value && !s.disabled)
+    .map((s) => [Number(s.value), s.dataset.rank]);
+  const ranks = ranked.map((r) => r[0]);
+  if (new Set(ranks).size !== ranks.length) throw new Error("Give each ranked buff a different rank number.");
+  ranked.sort((a, b) => a[0] - b[0]);
+  const big = {};
+  for (const inp of document.querySelectorAll("[data-big]")) if (Number(inp.value) > 0) big[inp.dataset.big] = Number(inp.value);
+  return {
+    mode,
+    code: $("code").value.trim(),
+    plots: Number($("plots").value),
+    auto_shape: $("auto-shape").checked,
+    shape: shapeString(),
+    big,
+    cross_joins: $("cross-joins").checked,
+    required: [...document.querySelectorAll("[data-req]")].filter((x) => x.checked).map((x) => x.dataset.req),
+    ranked: ranked.map((r) => r[1]),
+    exclude: [...document.querySelectorAll("[data-never]")].filter((x) => x.checked).map((x) => x.dataset.never),
+    include: [...document.querySelectorAll("[data-once]")].filter((x) => x.checked).map((x) => x.dataset.once),
+    fert: $("fert").value,
+    level: $("level").value,
+    time: $("time").value,
+  };
+}
+
+async function onSubmit(ev) {
+  ev.preventDefault();
+  showError("");
+  let payload;
+  try { payload = collect(); } catch (e) { showError(e.message); return; }
+  $("result").hidden = true;
+  $("go").disabled = true;
+  try {
+    if (payload.mode === "check") {
+      renderResult(await api("/api/check", payload), true);
+      $("go").disabled = false;
+    } else {
+      const { job } = await api("/api/solve", payload);
+      startPolling(job);
+    }
+  } catch (e) {
+    showError(e.message);
+    $("go").disabled = false;
+  }
+}
+
+function startPolling(job) {
+  currentJob = job;
+  $("progress").hidden = false;
+  $("stop").disabled = false;
+  $("progress-text").textContent = "Starting…";
+  $("progress-bar").style.width = "0";
+  $("progress").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  pollTimer = setInterval(poll, POLL_MS);
+}
+
+function goalText(goal) {
+  if (goal === "crop preference") return "choosing the preferred crop for each spot";
+  const name = meta.buffs.find((b) => b.key === goal)?.name || goal;
+  return `maximizing tiles that get ${name}`;
+}
+
+async function poll() {
+  let job;
+  try { job = await api(`/api/job/${currentJob}`); }
+  catch (e) { finishPolling(); showError(e.message); return; }
+  const p = job.progress;
+  $("progress-bar").style.width = `${Math.min(100, (100 * job.elapsed) / job.time_limit)}%`;
+  $("progress-text").textContent = p
+    ? `Step ${p.step} of ${p.steps}: ${goalText(p.goal)}. Best so far ${p.best}` +
+      (p.goal !== "crop preference" ? ` (it can't go above ${p.bound})` : "") +
+      `. ${Math.round(job.elapsed)} s of up to ${job.time_limit} s.`
+    : `Searching… ${Math.round(job.elapsed)} s`;
+  if (job.state === "done") { finishPolling(); renderResult(job.result, false); }
+  else if (job.state === "error") { finishPolling(); showError(job.error); }
+}
+
+function finishPolling() {
+  clearInterval(pollTimer);
+  pollTimer = null;
+  currentJob = null;
+  $("progress").hidden = true;
+  $("go").disabled = false;
+}
+
+async function onStop() {
+  if (!currentJob) return;
+  $("stop").disabled = true;
+  $("progress-text").textContent = "Stopping and keeping the best layout so far…";
+  await api(`/api/job/${currentJob}/stop`, {}).catch(() => {});
+}
+
+// --------------------------------------------------------------- results
+function renderResult(r, isCheck) {
+  $("result").hidden = false;
+  $("result-title").textContent = isCheck ? "Your layout"
+    : r.status === "STOPPED" ? `Best layout found before stopping (${r.seconds} s)`
+    : `Best layout found (${r.seconds} s)`;
+  drawGarden(r);
+  drawLegend(r);
+  drawCoverage(r);
+  const touch = $("touching");
+  touch.hidden = !r.touching.length;
+  touch.textContent = r.touching.length
+    ? "Identical crops touching (they don't buff each other): " +
+      r.touching.map(([a, b]) => `row ${a[0] + 1} col ${a[1] + 1} / row ${b[0] + 1} col ${b[1] + 1}`).join("; ")
+    : "";
+  $("ranking-box").hidden = !r.ranking.length;
+  $("ranking").innerHTML = "";
+  for (const g of r.ranking) {
+    const label = g.goal === "crop preference" ? "Crop preference score" : (meta.buffs.find((b) => b.key === g.goal)?.name || g.goal) + " tiles";
+    $("ranking").appendChild(el("li", {}, `${label}: ${g.value} — ${g.proven ? "best possible" : "best found (not proven)"}`));
+  }
+  $("out-code").value = r.code || "";
+  $("copy").disabled = !r.code;
+  $("copy-msg").textContent = "";
+  $("out-note").textContent = r.code ? (r.note ? `Note: ${r.note}` : "") : r.note;
+  $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function drawGarden(r) {
+  const g = $("garden");
+  g.innerHTML = "";
+  const cols = r.cells[0].length;
+  g.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+  const [r0, c0] = r.origin;
+  r.cells.forEach((row, i) => row.forEach((cell, j) => {
+    const cls = ["tile"];
+    if ((c0 + j) % 3 === 0 && j > 0) cls.push("gap-left");
+    if ((r0 + i) % 3 === 0 && i > 0) cls.push("gap-top");
+    if (!cell) { cls.push("empty"); g.appendChild(el("div", { class: cls.join(" ") })); return; }
+    cls.push(`buff-${cell.buff}`);
+    if (cell.size > 1) {
+      cls.push("big");
+      // outline the tree or bush: a border wherever the next tile isn't part of it
+      const same = (di, dj) => r.cells[i + di]?.[j + dj]?.group === cell.group;
+      if (!same(-1, 0)) cls.push("edge-t");
+      if (!same(1, 0)) cls.push("edge-b");
+      if (!same(0, -1)) cls.push("edge-l");
+      if (!same(0, 1)) cls.push("edge-r");
+    }
+    const name = [...meta.singles, ...meta.bigs].find((c) => c.key === cell.key)?.name || cell.key;
+    const text = cell.size === 1 || cell.anchor ? cell.key : "";
+    g.appendChild(el("div", { class: cls.join(" "), title: `${name} (row ${r0 + i + 1}, col ${c0 + j + 1})` }, text));
+  }));
+}
+
+function drawLegend(r) {
+  const body = $("legend").querySelector("tbody");
+  body.innerHTML = "";
+  for (const item of r.legend) {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, item.key));
+    tr.appendChild(el("td", {}, item.name));
+    const td = el("td"); td.appendChild(buffChip(item.buff)); tr.appendChild(td);
+    tr.appendChild(el("td", {}, `x${item.count}`));
+    body.appendChild(tr);
+  }
+}
+
+function drawCoverage(r) {
+  const box = $("coverage");
+  box.innerHTML = "";
+  for (const c of r.coverage) {
+    const pct = c.total ? Math.round((100 * c.got) / c.total) : 0;
+    const row = el("div", { class: "cov" + (c.shown ? "" : " dim") });
+    row.appendChild(buffChip(c.buff));
+    const bar = el("div", { class: "bar" });
+    const fill = el("div"); fill.style.width = `${pct}%`; bar.appendChild(fill);
+    row.appendChild(bar);
+    row.appendChild(el("span", {}, `${c.got}/${c.total} tiles (${pct}%)`));
+    box.appendChild(row);
+    if (c.shown && c.gaps.length) {
+      const det = el("details");
+      det.appendChild(el("summary", {}, `${c.gaps.length} without ${c.name}`));
+      const ul = el("ul");
+      for (const gap of c.gaps) ul.appendChild(el("li", {}, gap));
+      det.appendChild(ul);
+      box.appendChild(det);
+    }
+  }
+}
+
+async function onCopy() {
+  const text = $("out-code").value;
+  try { await navigator.clipboard.writeText(text); }
+  catch { $("out-code").select(); document.execCommand("copy"); }
+  $("copy-msg").textContent = "Copied. Paste it into the Garden Planner.";
+}
+
+async function onQuit() {
+  await api("/api/quit", {}).catch(() => {});
+  document.querySelector("header").hidden = true;
+  document.querySelector("main").hidden = true;
+  $("goodbye").hidden = false;
+}
+
+// ------------------------------------------------------------------- start
+async function init() {
+  meta = await api("/api/meta");
+  buildPlotGrid();
+  setShape("###/###/###");
+  buildBigTable();
+  buildBuffTable();
+  buildCropTable();
+  buildFertSelect();
+  for (const r of document.querySelectorAll('input[name="start"], input[name="codemode"]')) r.addEventListener("change", refreshMode);
+  $("auto-shape").addEventListener("change", refreshMode);
+  $("plots").addEventListener("input", refreshPlotGrid);
+  $("code").addEventListener("input", onCodeInput);
+  $("form").addEventListener("submit", onSubmit);
+  $("stop").addEventListener("click", onStop);
+  $("copy").addEventListener("click", onCopy);
+  $("quit").addEventListener("click", onQuit);
+  refreshMode();
+}
+
+init().catch((e) => showError(`Couldn't load the page: ${e.message}`));

@@ -403,7 +403,7 @@ async function onCopy() {
   const text = $("out-code").value;
   try { await navigator.clipboard.writeText(text); }
   catch { $("out-code").select(); document.execCommand("copy"); }
-  $("copy-msg").textContent = "Copied. Paste it into the Garden Planner.";
+  $("copy-msg").textContent = "Copied. In the Garden Planner, click Load, then From Clipboard, then Paste Code.";
 }
 
 async function onQuit() {

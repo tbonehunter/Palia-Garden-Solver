@@ -51,6 +51,8 @@ input[type=number] { width: 80px; }
 input, select, textarea, button { font: inherit; }
 textarea { width: 100%; font-family: Consolas, monospace; font-size: 13px; padding: 6px; }
 .hint { color: var(--muted); font-size: 13px; margin: 6px 0; }
+.steps { margin: 6px 0 10px; padding-left: 22px; }
+.steps a { color: var(--accent-dark); font-weight: 600; }
 .error { color: var(--error); font-weight: 600; }
 .warning { color: var(--error); margin: 8px 0; }
 button {

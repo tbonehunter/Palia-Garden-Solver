@@ -265,22 +265,28 @@ async function onSubmit(ev) {
       renderResult(await api(url("check"), payload), true);
       $("go").disabled = false;
     } else {
+      showProgressPanel();  // at once, before the server has even replied
       const { job } = await api(url("solve"), payload);
       startPolling(job);
     }
   } catch (e) {
+    $("progress").hidden = true;
     showError(e.message);
     $("go").disabled = false;
   }
 }
 
-function startPolling(job) {
-  currentJob = job;
+function showProgressPanel() {
   $("progress").hidden = false;
-  $("stop").disabled = false;
-  $("progress-text").textContent = "Starting…";
+  $("stop").disabled = true;  // enabled once the server has given a job id
+  $("progress-text").textContent = "Starting the solver…";
   $("progress-bar").style.width = "0";
   $("progress").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function startPolling(job) {
+  currentJob = job;
+  $("stop").disabled = false;
   pollTimer = setInterval(poll, POLL_MS);
 }
 

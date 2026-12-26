@@ -39,10 +39,15 @@ const JOB_ID_PATTERN = '/^[a-f0-9]{12}$/';
 // ---------------------------------------------------------------- replies
 function reply(array $data, int $status = 200): void
 {
+    $json = json_encode($data);
     http_response_code($status);
     header('Content-Type: application/json');
     header('Cache-Control: no-store');
-    echo json_encode($data);
+    // An exact length lets the browser finish reading the reply even if the
+    // server holds the connection open (as some hosts do while a background
+    // solve is running).
+    header('Content-Length: ' . strlen($json));
+    echo $json;
     exit;
 }
 
@@ -170,10 +175,14 @@ function start_job(array $request): string
         mkdir($dir, 0700);
         file_put_contents("$dir/request.json", json_encode($request));
         file_put_contents("$dir/started", (string)microtime(true));
-        // Background process: nohup and & let it outlive this web request.
+        // Background process, fully detached so this request can finish at
+        // once: nohup and & let it outlive the request, setsid gives it its
+        // own session, and stdin/stdout/stderr point at files, not at the
+        // web server. (web_api.py also closes any other inherited handles.)
+        $setsid = is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : '';
         $cmd = 'cd ' . escapeshellarg(SOLVER_DIR)
-             . ' && nohup ' . escapeshellarg(PYTHON) . ' web_api.py run ' . escapeshellarg($dir)
-             . ' > ' . escapeshellarg("$dir/log.txt") . ' 2>&1 & echo $!';
+             . ' && nohup ' . $setsid . escapeshellarg(PYTHON) . ' web_api.py run ' . escapeshellarg($dir)
+             . ' < /dev/null > ' . escapeshellarg("$dir/log.txt") . ' 2>&1 & echo $!';
         $pid = trim((string)shell_exec($cmd));
         file_put_contents("$dir/pid", $pid);
         return $id;

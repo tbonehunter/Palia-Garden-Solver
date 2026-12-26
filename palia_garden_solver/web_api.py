@@ -61,6 +61,17 @@ def watch_for_stop(job_dir: Path, stop: threading.Event, done: threading.Event) 
             return
 
 
+def close_inherited_handles() -> None:
+    """Close file handles the web server may have passed down (its client
+    connection, for example). Holding one open can keep the request that
+    started this job from finishing until the solve does."""
+    try:
+        limit = min(os.sysconf("SC_OPEN_MAX"), 4096)
+    except (ValueError, OSError):
+        limit = 1024
+    os.closerange(3, limit)
+
+
 def run_job(job_dir: Path) -> None:
     """Solve the job folder's request, reporting progress and the result."""
     stop, done = threading.Event(), threading.Event()
@@ -105,6 +116,7 @@ def main(argv) -> int:
         if len(args) != 1 or not Path(args[0]).is_dir():
             print(json.dumps({"error": "run needs an existing job folder."}))
             return 1
+        close_inherited_handles()
         run_job(Path(args[0]))
         return 0
     try:

@@ -30,6 +30,9 @@ or close the command window, to stop it.
 
 **Building the Windows release:** see [Docs/Windows_build.md](Docs/Windows_build.md).
 
+**On a web server:** the same page can run on a host with PHP and Python,
+with no Flask; see [Docs/Web_server_setup.md](Docs/Web_server_setup.md).
+
 ## What it can do
 
 - **Design a new garden** from the number of plots and how they join
@@ -59,11 +62,13 @@ or close the command window, to stop it.
 
     build_exe.py            builds the Windows program and release zip
     PaliaGardenSolver.spec  PyInstaller settings
-    Docs/                   player guide and build guide (bundled in the zip)
+    Docs/                   player guide, build guide, web server setup
+    web_php/                api.php and deploy.py for the web server version
     assets/                 icon.ico goes here
     palia_garden_solver/
       main.py           entry point: browser page, --ask, or flags
       web_server.py     local Flask server for the page
+      web_api.py        JSON doorway used by web_php/api.php (no Flask)
       cli.py            command-line flags and question mode
       service.py        runs a check or solve; shared by every front end
       model.py          the OR-Tools CP-SAT model

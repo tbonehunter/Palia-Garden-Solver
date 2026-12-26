@@ -28,11 +28,9 @@ from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 
-from crops import BIG_KEYS, BUFF_NAMES, BUFFS, CROPS, FERTILISERS, SINGLE_KEYS
 from errors import InputError
 from options import options_from_dict
-from planner_code import decode, level_in
-from service import check, result_to_dict, solve
+from service import check, decode_summary, meta_dict, result_to_dict, solve
 from version import VERSION
 
 DEFAULT_PORT = 5318  # the updater uses 5317
@@ -102,31 +100,6 @@ class JobStore:
             return self._jobs.get(job_id)
 
 
-def _meta():
-    def crop(k):
-        c = CROPS[k]
-        return {"key": k, "name": c.name, "buff": c.buff, "size": c.size,
-                "has_code": bool(c.code)}
-    return {"version": VERSION,
-            "singles": [crop(k) for k in SINGLE_KEYS],
-            "bigs": [crop(k) for k in BIG_KEYS],
-            "buffs": [{"key": b, "name": BUFF_NAMES[b]} for b in BUFFS],
-            "fertilisers": [{"key": k, "name": v} for k, v in FERTILISERS.items()]}
-
-
-def _decode_summary(code):
-    """What the page needs to pre-fill its form from a planner code."""
-    garden, layout = decode(code)
-    cand = set(garden.candidates)
-    shape = "/".join("".join("#" if (r, c) in cand else "." for c in range(garden.cols))
-                     for r in range(garden.rows))
-    counts = {}
-    for k, _ in layout.big:
-        counts[k] = counts.get(k, 0) + 1
-    return {"shape": shape, "plots": len(cand), "big": counts,
-            "fert": layout.fert, "level": level_in(layout.suffix)}
-
-
 def create_app() -> Flask:
     base = _bundle_dir()
     app = Flask(__name__, template_folder=str(base / "templates"),
@@ -143,11 +116,11 @@ def create_app() -> Flask:
 
     @app.route("/api/meta")
     def api_meta():
-        return jsonify(_meta())
+        return jsonify(meta_dict())
 
     @app.route("/api/decode", methods=["POST"])
     def api_decode():
-        return jsonify(_decode_summary((request.get_json() or {}).get("code", "")))
+        return jsonify(decode_summary((request.get_json() or {}).get("code", "")))
 
     @app.route("/api/check", methods=["POST"])
     def api_check():

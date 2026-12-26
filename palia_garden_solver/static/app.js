@@ -14,6 +14,18 @@ let shapeLocked = false;    // true when the shape comes from a planner code
 let currentJob = null;
 let pollTimer = null;
 
+// Which server answers the page: the Flask app on a PC (default), or the
+// PHP version on a web host, whose index.html sets window.GS_SERVER = "php".
+const PHP_SERVER = window.GS_SERVER === "php";
+
+/** Address for a server request, in the form the current server expects. */
+function url(action, id = "") {
+  if (PHP_SERVER) return `api.php?action=${action}` + (id ? `&id=${encodeURIComponent(id)}` : "");
+  if (action === "job") return `/api/job/${id}`;
+  if (action === "stop") return `/api/job/${id}/stop`;
+  return `/api/${action}`;
+}
+
 // ---------------------------------------------------------------- helpers
 function el(tag, attrs = {}, text = "") {
   const e = document.createElement(tag);
@@ -196,7 +208,7 @@ async function loadCode() {
   const code = $("code").value.trim();
   if (!code) { $("code-info").textContent = ""; return; }
   try {
-    const info = await api("/api/decode", { code });
+    const info = await api(url("decode"), { code });
     setShape(info.shape);
     $("plots").value = info.plots;
     for (const inp of document.querySelectorAll("[data-big]")) inp.value = info.big[inp.dataset.big] || 0;
@@ -250,10 +262,10 @@ async function onSubmit(ev) {
   $("go").disabled = true;
   try {
     if (payload.mode === "check") {
-      renderResult(await api("/api/check", payload), true);
+      renderResult(await api(url("check"), payload), true);
       $("go").disabled = false;
     } else {
-      const { job } = await api("/api/solve", payload);
+      const { job } = await api(url("solve"), payload);
       startPolling(job);
     }
   } catch (e) {
@@ -280,7 +292,7 @@ function goalText(goal) {
 
 async function poll() {
   let job;
-  try { job = await api(`/api/job/${currentJob}`); }
+  try { job = await api(url("job", currentJob)); }
   catch (e) { finishPolling(); showError(e.message); return; }
   const p = job.progress;
   $("progress-bar").style.width = `${Math.min(100, (100 * job.elapsed) / job.time_limit)}%`;
@@ -305,7 +317,7 @@ async function onStop() {
   if (!currentJob) return;
   $("stop").disabled = true;
   $("progress-text").textContent = "Stopping and keeping the best layout so far…";
-  await api(`/api/job/${currentJob}/stop`, {}).catch(() => {});
+  await api(url("stop", currentJob), {}).catch(() => {});
 }
 
 // --------------------------------------------------------------- results
@@ -408,15 +420,26 @@ async function onCopy() {
 }
 
 async function onQuit() {
-  await api("/api/quit", {}).catch(() => {});
+  await api(url("quit"), {}).catch(() => {});
   document.querySelector("header").hidden = true;
   document.querySelector("main").hidden = true;
   $("goodbye").hidden = false;
 }
 
+/** A web host may cap solve time; show the cap and keep the field inside it. */
+function applyServerTimeLimit() {
+  if (!meta.max_time) return;
+  const field = $("time");
+  field.max = meta.max_time;
+  if (Number(field.value) > meta.max_time) field.value = meta.max_time;
+  const note = $("time-cap");
+  if (note) note.textContent = `This server allows up to ${meta.max_time} seconds per solve.`;
+}
+
 // ------------------------------------------------------------------- start
 async function init() {
-  meta = await api("/api/meta");
+  meta = await api(url("meta"));
+  applyServerTimeLimit();
   buildPlotGrid();
   setShape("###/###/###");
   buildBigTable();
@@ -430,7 +453,7 @@ async function init() {
   $("form").addEventListener("submit", onSubmit);
   $("stop").addEventListener("click", onStop);
   $("copy").addEventListener("click", onCopy);
-  $("quit").addEventListener("click", onQuit);
+  if ($("quit")) $("quit").addEventListener("click", onQuit);
   refreshMode();
 }
 

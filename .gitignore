@@ -13,6 +13,9 @@ dist/
 # Local-only directories
 .DoNotUse/
 
+# Local settings for the web server version
+config.local.php
+
 # Virtual environments
 .venv/
 

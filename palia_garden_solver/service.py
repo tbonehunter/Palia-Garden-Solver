@@ -10,11 +10,12 @@ import time
 from dataclasses import dataclass, field
 
 from analysis import analyse
-from crops import BUFF_NAMES, BUFFS, CROPS, SINGLE_KEYS
+from crops import BIG_KEYS, BUFF_NAMES, BUFFS, CROPS, FERTILISERS, SINGLE_KEYS
 from errors import InputError
 from geometry import garden_for_plot_count, garden_from_shape
 from model import GardenModel
-from planner_code import Layout, decode, encode, with_level
+from planner_code import Layout, decode, encode, level_in, with_level
+from version import VERSION
 
 
 @dataclass
@@ -133,3 +134,32 @@ def result_to_dict(r):
         "ranking": [{"goal": g, "value": v, "proven": p} for g, v, p in r.ranking],
         "code": r.code, "note": r.note,
     }
+
+
+# --------------------------------------------------------------------------
+# Data for the browser page (shared by the Flask and PHP versions)
+# --------------------------------------------------------------------------
+def meta_dict():
+    """Crops, buffs and fertilisers for building the page's form."""
+    def crop(k):
+        c = CROPS[k]
+        return {"key": k, "name": c.name, "buff": c.buff, "size": c.size,
+                "has_code": bool(c.code)}
+    return {"version": VERSION,
+            "singles": [crop(k) for k in SINGLE_KEYS],
+            "bigs": [crop(k) for k in BIG_KEYS],
+            "buffs": [{"key": b, "name": BUFF_NAMES[b]} for b in BUFFS],
+            "fertilisers": [{"key": k, "name": v} for k, v in FERTILISERS.items()]}
+
+
+def decode_summary(code):
+    """What the page needs to pre-fill its form from a planner code."""
+    garden, layout = decode(code)
+    cand = set(garden.candidates)
+    shape = "/".join("".join("#" if (r, c) in cand else "." for c in range(garden.cols))
+                     for r in range(garden.rows))
+    counts = {}
+    for k, _ in layout.big:
+        counts[k] = counts.get(k, 0) + 1
+    return {"shape": shape, "plots": len(cand), "big": counts,
+            "fert": layout.fert, "level": level_in(layout.suffix)}

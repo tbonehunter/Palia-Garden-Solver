@@ -12,6 +12,10 @@ from crops import BIG_KEYS, BUFFS, CROPS, FERTILISERS, SINGLE_KEYS
 from errors import InputError
 from geometry import garden_from_shape
 
+# Solver seconds by default: a full 9x9 garden usually reaches its best
+# layout in under a minute on a typical PC.
+DEFAULT_TIME = 60
+
 
 @dataclass
 class Options:
@@ -28,7 +32,7 @@ class Options:
     include: list = None      # single-tile crops used at least once
     fert: str | None = None   # fertiliser letter for output (None = from code)
     level: int | None = None  # gardening skill level for the planner (None = from code)
-    time: float = 120         # solver seconds in total
+    time: float = DEFAULT_TIME  # solver seconds in total
     check: bool = False       # only report on the code's layout
 
     def __post_init__(self):
@@ -122,5 +126,5 @@ def options_from_dict(d):
     fert = (d.get("fert") or "").strip()
     o.fert = crop_key(fert, list(FERTILISERS)) if fert else ""
     o.level = _number(d.get("level"), "Gardening level", 1, 100, allow_blank=True)
-    o.time = _number(d.get("time", 120), "the time limit", 10, 3600)
+    o.time = _number(d.get("time", DEFAULT_TIME), "the time limit", 10, 3600)
     return o

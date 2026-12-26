@@ -12,7 +12,7 @@ import threading
 from crops import BIG_KEYS, BUFFS, CROPS, FERTILISERS, SINGLE_KEYS
 from errors import InputError
 from geometry import garden_from_shape
-from options import Options, big_counts_text, buff_list, crop_key, crop_list
+from options import DEFAULT_TIME, Options, big_counts_text, buff_list, crop_key, crop_list
 from planner_code import decode, level_in
 from service import check, solve
 
@@ -138,7 +138,10 @@ def yes_no(text):
 
 def whole_number(low, high=None):
     def convert(text):
-        n = int(text)
+        try:
+            n = int(text)
+        except ValueError:
+            raise InputError("Enter a whole number.") from None
         if n < low or (high is not None and n > high):
             raise InputError(f"Enter a number from {low} to {high}." if high
                              else f"Enter a number of at least {low}.")
@@ -263,6 +266,8 @@ def ask_output(o, start):
                   lambda t: whole_number(1, 100)(t) if t else None,
                   default="" if default is None else default)
     print("\nMore time can find a better layout; small gardens finish sooner.")
+    print("A full 9x9 garden usually settles within a minute; on an older or slower")
+    print("computer, try 120 seconds.")
     o.time = ask("Maximum solver time in seconds", whole_number(10, 3600), default=int(o.time))
 
 
@@ -346,7 +351,8 @@ def options_from_flags(argv):
     p.add_argument("--include", default="", help="crops to use at least once, e.g. Cr,Co")
     p.add_argument("--fert", help="fertiliser letter for the output code, e.g. H")
     p.add_argument("--level", type=int, help="gardening skill level for the planner code")
-    p.add_argument("--time", type=float, default=120, help="solver seconds (default 120)")
+    p.add_argument("--time", type=float, default=DEFAULT_TIME,
+                   help=f"solver seconds (default {DEFAULT_TIME}; try 120 on slower computers)")
     p.add_argument("--check", action="store_true", help="only report on the --code layout")
     a = p.parse_args(argv)
     required = buff_list(a.require, 2)

@@ -7,8 +7,8 @@ __pycache__/
 build/
 *.egg
 
-# Build output (keep dist/*.zip for distribution, ignore intermediates)
-dist/PaliaGardenSolver/
+# Build output: release zips go to GitHub Releases, not into git
+dist/
 
 # Local-only directories
 .DoNotUse/

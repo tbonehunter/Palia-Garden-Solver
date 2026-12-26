@@ -5,9 +5,14 @@ weed-free by its neighbours, the buffs you rank maximised in order, and a
 code to paste into the [Palia Garden Planner](https://palia-garden-planner.vercel.app/)
 where you can fine-tune crops for profit.
 
-## Running it
+## Getting it
 
-You need Python 3.9 or newer. Install the two libraries it uses once:
+**Players:** download the latest `Palia Garden Solver ... (Windows).zip` from
+[Releases](https://github.com/tbonehunter/Palia-Garden-Solver/releases),
+unzip it and double-click `PaliaGardenSolver.exe`. No Python needed. See
+[Docs/README.md](Docs/README.md) for how to use it.
+
+**From source:** you need Python 3.10 or newer. Install the libraries once:
 
     py -m pip install -r palia_garden_solver/requirements.txt
 
@@ -22,6 +27,8 @@ Then, from the `palia_garden_solver` folder:
 The browser page is served by a small server on your own computer only
 (127.0.0.1); nothing is sent over the internet. Click **Quit** on the page,
 or close the command window, to stop it.
+
+**Building the Windows release:** see [Docs/Windows_build.md](Docs/Windows_build.md).
 
 ## What it can do
 
@@ -50,6 +57,10 @@ or close the command window, to stop it.
 
 ## Project layout
 
+    build_exe.py            builds the Windows program and release zip
+    PaliaGardenSolver.spec  PyInstaller settings
+    Docs/                   player guide and build guide (bundled in the zip)
+    assets/                 icon.ico goes here
     palia_garden_solver/
       main.py           entry point: browser page, --ask, or flags
       web_server.py     local Flask server for the page

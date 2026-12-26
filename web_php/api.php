@@ -122,9 +122,14 @@ function job_finished(string $dir): bool
     return is_file("$dir/result.json") || is_file("$dir/error.json");
 }
 
+const START_GRACE_SECONDS = 10;  // a job may not have its pid file yet
+
 function process_alive(string $dir): bool
 {
-    $pid = (int)@file_get_contents("$dir/pid");
+    if (!is_file("$dir/pid")) {
+        return microtime(true) - job_started($dir) < START_GRACE_SECONDS;
+    }
+    $pid = (int)file_get_contents("$dir/pid");
     return $pid > 0 && is_dir("/proc/$pid");
 }
 
@@ -156,13 +161,14 @@ function count_running_and_prune(): int
     return $running;
 }
 
-function start_job(array $request): string
+/** Create the job folder (limit checked under a lock) and return its id. */
+function create_job(array $request): string
 {
     if (!is_dir(JOBS_DIR) && !mkdir(JOBS_DIR, 0700, true)) {
         fail('Could not create the jobs folder.', 500);
     }
-    // Hold a lock while checking the limit and starting, so two clicks at
-    // the same moment can't both start a solve.
+    // Hold a lock while checking the limit and creating the job, so two
+    // clicks at the same moment can't both start a solve.
     $lock = fopen(JOBS_DIR . '/.lock', 'c');
     flock($lock, LOCK_EX);
     try {
@@ -175,21 +181,45 @@ function start_job(array $request): string
         mkdir($dir, 0700);
         file_put_contents("$dir/request.json", json_encode($request));
         file_put_contents("$dir/started", (string)microtime(true));
-        // Background process, fully detached so this request can finish at
-        // once: nohup and & let it outlive the request, setsid gives it its
-        // own session, and stdin/stdout/stderr point at files, not at the
-        // web server. (web_api.py also closes any other inherited handles.)
-        $setsid = is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : '';
-        $cmd = 'cd ' . escapeshellarg(SOLVER_DIR)
-             . ' && nohup ' . $setsid . escapeshellarg(PYTHON) . ' web_api.py run ' . escapeshellarg($dir)
-             . ' < /dev/null > ' . escapeshellarg("$dir/log.txt") . ' 2>&1 & echo $!';
-        $pid = trim((string)shell_exec($cmd));
-        file_put_contents("$dir/pid", $pid);
         return $id;
     } finally {
         flock($lock, LOCK_UN);
         fclose($lock);
     }
+}
+
+/** Start the solver for a job in the background and record its process id. */
+function launch_job(string $id): void
+{
+    $dir = JOBS_DIR . '/' . $id;
+    // One simple backgrounded command (no "cd ... &&" list), so the shell
+    // starts the solver directly instead of through a helper process that
+    // would wait for it and keep this request open. setsid gives it its own
+    // session; stdin/stdout/stderr point at files, not at the web server.
+    // (web_api.py also closes any other inherited handles.)
+    $setsid = is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : '';
+    $cmd = 'nohup ' . $setsid . escapeshellarg(PYTHON) . ' '
+         . escapeshellarg(SOLVER_DIR . '/web_api.py') . ' run ' . escapeshellarg($dir)
+         . ' < /dev/null > ' . escapeshellarg("$dir/log.txt") . ' 2>&1 & echo $!';
+    $pid = trim((string)shell_exec($cmd));
+    file_put_contents("$dir/pid", $pid);
+}
+
+/** Reply with the job id, then start it. Under PHP-FPM the reply is sent
+ *  and the connection closed first, so the page never waits on the solver. */
+function start_job(array $request): void
+{
+    $id = create_job($request);
+    $json = json_encode(['job' => $id]);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    header('Content-Length: ' . strlen($json));
+    echo $json;
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
+    launch_job($id);
+    exit;
 }
 
 function read_json_file(string $path)
@@ -237,7 +267,7 @@ switch ($action) {
         reply(run_quick('check', read_body()));
     case 'solve':
         require_method('POST');
-        reply(['job' => start_job(read_body())]);
+        start_job(read_body());
     case 'job':
         reply(job_status(job_dir((string)($_GET['id'] ?? ''))));
     case 'stop':

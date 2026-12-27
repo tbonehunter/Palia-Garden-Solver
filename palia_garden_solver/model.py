@@ -139,6 +139,17 @@ class GardenModel:
     def require_crop(self, key):
         self.m.Add(sum(self.x[t, key] for t in self.g.tiles) >= 1)
 
+    def spread(self):
+        """How far the placed plots reach down and across (free layouts only).
+        The symmetry rules already make the garden touch the top row and the
+        left column, so this is the size of the garden's bounding box."""
+        last_row = self.m.NewIntVar(0, self.g.rows - 1, "last_row")
+        last_col = self.m.NewIntVar(0, self.g.cols - 1, "last_col")
+        for (pr, pc), v in self.plot.items():
+            self.m.Add(last_row >= pr).OnlyEnforceIf(v)
+            self.m.Add(last_col >= pc).OnlyEnforceIf(v)
+        return last_row + last_col
+
     def preference(self):
         return sum(CROPS[k].pref * self.x[t, k] for t in self.g.tiles for k in self.singles)
 
@@ -153,16 +164,26 @@ class GardenModel:
         """
         goals = [(b, self.score[b]) for b in ranked] + [("crop preference", self.preference())]
         per = max(5.0, seconds / len(goals))
+        # In a free layout, every step also prefers a compact garden: the
+        # spread is weighted below one point of the goal, so it only decides
+        # between layouts that score the same and never costs a buffed tile.
+        if self.g.fixed:
+            spread, weight, max_spread = 0, 1, 0
+        else:
+            max_spread = self.g.rows + self.g.cols - 2
+            spread, weight = self.spread(), max_spread + 1
         results, best, stopped = [], None, False
         for step, (name, expr) in enumerate(goals, 1):
             if stop is not None and stop.is_set():
                 stopped = True
                 break
-            self.m.Maximize(expr)
+            self.m.Maximize(expr * weight - spread)
             solver = cp_model.CpSolver()
             solver.parameters.max_time_in_seconds = per
             solver.parameters.num_workers = 2
-            report = _ProgressReporter(name, step, len(goals), on_progress)
+            cap = 9 * self.g.n_plots if name in BUFFS else None  # a buff covers at most every tile
+            report = _ProgressReporter(name, step, len(goals), on_progress, expr,
+                                       weight, max_spread, cap)
             with _StopWatcher(solver, stop) as watcher:
                 status = solver.StatusName(solver.Solve(self.m, report))
             stopped = watcher.fired
@@ -170,7 +191,7 @@ class GardenModel:
                 if best is None:
                     return None, results, "STOPPED" if stopped else status
                 break
-            value = int(round(solver.ObjectiveValue()))
+            value = int(solver.Value(expr))
             results.append((name, value, status == "OPTIMAL" and not stopped))
             best = self._read(solver)
             if stopped:
@@ -204,16 +225,26 @@ class GardenModel:
 class _ProgressReporter(cp_model.CpSolverSolutionCallback):
     """Passes each better layout's score to an optional callback."""
 
-    def __init__(self, goal, step, steps, callback):
+    def __init__(self, goal, step, steps, callback, expr, weight, max_spread, cap):
         super().__init__()
         self.goal, self.step, self.steps, self.callback = goal, step, steps, callback
+        self.expr = expr  # the goal itself, without the compactness tie-break
+        self.weight, self.max_spread, self.cap = weight, max_spread, cap
 
     def on_solution_callback(self):
         if self.callback:
             self.callback({"goal": self.goal, "step": self.step, "steps": self.steps,
-                           "best": int(round(self.ObjectiveValue())),
-                           "bound": int(round(self.BestObjectiveBound())),
+                           "best": int(self.Value(self.expr)),
+                           "bound": self._bound(),
                            "elapsed": round(self.WallTime(), 1)})
+
+
+    def _bound(self):
+        """Highest the goal could still reach, as far as the solver knows.
+        Its own bound is on goal*weight - spread, and is often loose early on,
+        so it is capped at the garden's tile count for buffs."""
+        bound = int((self.BestObjectiveBound() + self.max_spread) // self.weight)
+        return bound if self.cap is None else min(bound, self.cap)
 
 
 class _StopWatcher:

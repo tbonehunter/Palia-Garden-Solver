@@ -303,9 +303,10 @@ async function poll() {
   const p = job.progress;
   $("progress-bar").style.width = `${Math.min(100, (100 * job.elapsed) / job.time_limit)}%`;
   $("progress-text").textContent = p
-    ? `Step ${p.step} of ${p.steps}: ${goalText(p.goal)}. Best so far ${p.best}` +
-      (p.goal !== "crop preference" ? ` (it can't go above ${p.bound})` : "") +
-      `. ${Math.round(job.elapsed)} s of up to ${job.time_limit} s.`
+    ? `Step ${p.step} of ${p.steps}: ${goalText(p.goal)}.` +
+      (` Best so far ${p.best}` +
+        (p.goal !== "crop preference" && p.bound != null ? ` (it can't go above ${p.bound})` : "") + ".") +
+      ` ${Math.round(job.elapsed)} s of up to ${job.time_limit} s.`
     : `Searching… ${Math.round(job.elapsed)} s`;
   if (job.state === "done") { finishPolling(); renderResult(job.result, false); }
   else if (job.state === "error") { finishPolling(); showError(job.error); }
@@ -408,7 +409,9 @@ function drawCoverage(r) {
     box.appendChild(row);
     if (c.shown && c.gaps.length) {
       const det = el("details");
-      det.appendChild(el("summary", {}, `${c.gaps.length} without ${c.name}`));
+      const crops = `${c.gaps.length} crop${c.gaps.length === 1 ? "" : "s"}`;
+      const tiles = c.total - c.got;
+      det.appendChild(el("summary", {}, `${crops} without ${c.name} (${tiles} tile${tiles === 1 ? "" : "s"})`));
       const ul = el("ul");
       for (const gap of c.gaps) ul.appendChild(el("li", {}, gap));
       det.appendChild(ul);

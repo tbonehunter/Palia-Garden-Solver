@@ -57,8 +57,12 @@ def print_check(r):
     print("\nLayout:\n"); print_grid(r.layout); print(); print_legend(r.layout)
     print_coverage(r)
     for b in r.shown:
-        for gap in r.report[b][2]:
-            print(f"    no {b}: {gap}")
+        got, total, gaps = r.report[b]
+        if gaps:
+            print(f"  {len(gaps)} crop{'s' if len(gaps) != 1 else ''} without {b} "
+                  f"({total - got} tiles):")
+        for gap in gaps:
+            print(f"    {gap}")
 
 
 def print_solution(r):

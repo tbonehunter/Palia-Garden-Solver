@@ -293,8 +293,8 @@ def ask_output(o, start):
                   lambda t: whole_number(1, 100)(t) if t else None,
                   default="" if default is None else default)
     print("\nMore time can find a better layout; small gardens finish sooner.")
-    print("A full 9x9 garden usually settles within a minute; on an older or slower")
-    print("computer, try 120 seconds.")
+    print("Most gardens finish well before the limit; the extra time helps the")
+    print("hardest ones, such as letting the solver choose the shape with trees.")
     o.time = ask("Maximum solver time in seconds", whole_number(10, 3600), default=int(o.time))
 
 
@@ -382,7 +382,7 @@ def options_from_flags(argv):
     p.add_argument("--fert", help="fertiliser letter for the output code, e.g. H")
     p.add_argument("--level", type=int, help="gardening skill level for the planner code")
     p.add_argument("--time", type=float, default=DEFAULT_TIME,
-                   help=f"solver seconds (default {DEFAULT_TIME}; try 120 on slower computers)")
+                   help=f"solver seconds (default {DEFAULT_TIME})")
     p.add_argument("--check", action="store_true", help="only report on the --code layout")
     a = p.parse_args(argv)
     required = buff_list(a.require, 2)

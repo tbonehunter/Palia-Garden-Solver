@@ -12,9 +12,10 @@ from crops import BIG_KEYS, BUFFS, CROP_CHOICES, CROPS, FERTILISERS, SINGLE_KEYS
 from errors import InputError
 from geometry import garden_from_shape
 
-# Solver seconds by default: a full 9x9 garden usually reaches its best
-# layout in under a minute on a typical PC.
-DEFAULT_TIME = 60
+# Solver seconds by default. Most gardens finish well before this; the extra
+# time helps the hardest requests (free layouts with trees) and slower PCs.
+# The web version caps it with MAX_TIME in web_php/api.php.
+DEFAULT_TIME = 120
 
 
 @dataclass

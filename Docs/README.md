@@ -40,7 +40,8 @@ because the program is new and not code-signed. Click **More info**, then
      wheat, tomato and carrot kept as even as the buffs allow. If the garden
      is too small for every crop, the result says which didn't fit.
 6. **Planner code settings**: fertilizer, your Gardening level, and the time
-   limit. 60 seconds suits most PCs; on an older or slower one, try 120.
+   limit. The default of 120 seconds is plenty; most gardens finish well
+   before it.
 
 Click **Design garden**. The progress panel shows which step it's on and the
 best score so far. You can click **Stop and use best so far** at any time to

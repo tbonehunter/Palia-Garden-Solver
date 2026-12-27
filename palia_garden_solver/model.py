@@ -8,13 +8,17 @@ ranked buffs in strict order.
 from __future__ import annotations
 
 import threading
+import time
 
 from ortools.sat.python import cp_model
 
-from crops import BUFFS, CROPS, NEED
+from crops import BUFFS, COOKING_MAIN, CROPS, NEED
 from errors import InputError
 from geometry import border, neighbours
 from planner_code import Layout
+
+TIDY_SECONDS = 5.0      # most time a tie-break step may take
+MIN_STEP_SECONDS = 2.0  # least time any step gets
 
 
 class GardenModel:
@@ -150,20 +154,64 @@ class GardenModel:
             self.m.Add(last_col >= pc).OnlyEnforceIf(v)
         return last_row + last_col
 
-    def preference(self):
-        return sum(CROPS[k].pref * self.x[t, k] for t in self.g.tiles for k in self.singles)
+    def crop_count(self, key):
+        return sum(self.x[t, key] for t in self.g.tiles)
+
+    def crop_value(self, choice):
+        """Total value of the single-tile crops for a crop choice, in tenths
+        of gold per day ('cooking' uses gold to break its last ties)."""
+        field = "preserves" if choice == "preserves" else "gold"
+        return sum(int(round(10 * getattr(CROPS[k], field))) * self.x[t, k]
+                   for t in self.g.tiles for k in self.singles)
+
+    def crops_present(self):
+        """Number of allowed single-tile crops with at least one tile."""
+        present = []
+        for k in self.singles:
+            here = self.m.NewBoolVar(f"present_{k}")
+            self.m.Add(self.crop_count(k) >= 1).OnlyEnforceIf(here)
+            present.append(here)
+        return sum(present)
+
+    def cooking_balance(self):
+        """The smallest count among the main cooking crops that are allowed."""
+        main = [k for k in COOKING_MAIN if k in self.singles]
+        fewest = self.m.NewIntVar(0, len(self.g.tiles), "fewest_cooking_crop")
+        for k in main:
+            self.m.Add(fewest <= self.crop_count(k))
+        return fewest
+
+    def goals(self, ranked, crop_choice):
+        """The steps of a solve, in priority order: (name, expression, kind).
+        kind is "main" for the player's priorities and "tidy" for tie-breaks."""
+        steps = []
+        if crop_choice == "cooking":
+            steps.append(("crops present", self.crops_present(), "main"))
+        steps += [(b, self.score[b], "main") for b in ranked]
+        if crop_choice == "cooking":
+            steps.append(("cooking balance", self.cooking_balance(), "tidy"))
+        steps.append(("crop value", self.crop_value(crop_choice), "tidy"))
+        return steps
 
     # --- solving ---------------------------------------------------------
-    def solve_ranked(self, ranked, seconds, on_progress=None, stop=None):
-        """Lexicographic: maximise each goal in turn, then crop preference.
+    def solve_ranked(self, ranked, seconds, on_progress=None, stop=None,
+                     crop_choice="gold"):
+        """Lexicographic: each step is maximised in turn, then held while the
+        later ones are worked on.
+
+        Time goes mostly to the player's priorities: earlier steps get a
+        larger share, tie-breaks a few seconds each, and time a step doesn't
+        use rolls forward to the rest.
 
         on_progress(dict) is called whenever a better layout is found;
         setting the threading.Event `stop` ends the search early and keeps
         the best layout found so far. Returns (layout, results, status),
         status "OK", "STOPPED" or the solver's status when nothing was found.
         """
-        goals = [(b, self.score[b]) for b in ranked] + [("crop preference", self.preference())]
-        per = max(5.0, seconds / len(goals))
+        goals = self.goals(ranked, crop_choice)
+        mains = [g for g in goals if g[2] == "main"]
+        weights = [2 * (len(mains) - mains.index(g)) if g[2] == "main" else 1
+                   for g in goals]
         # In a free layout, every step also prefers a compact garden: the
         # spread is weighted below one point of the goal, so it only decides
         # between layouts that score the same and never costs a buffed tile.
@@ -172,16 +220,21 @@ class GardenModel:
         else:
             max_spread = self.g.rows + self.g.cols - 2
             spread, weight = self.spread(), max_spread + 1
+        deadline = time.monotonic() + seconds
         results, best, stopped = [], None, False
-        for step, (name, expr) in enumerate(goals, 1):
+        for step, (name, expr, kind) in enumerate(goals, 1):
             if stop is not None and stop.is_set():
                 stopped = True
                 break
+            share = max(0.0, deadline - time.monotonic()) * weights[step - 1] / sum(weights[step - 1:])
+            if kind == "tidy":
+                share = min(share, TIDY_SECONDS)
             self.m.Maximize(expr * weight - spread)
             solver = cp_model.CpSolver()
-            solver.parameters.max_time_in_seconds = per
+            solver.parameters.max_time_in_seconds = max(MIN_STEP_SECONDS, share)
             solver.parameters.num_workers = 2
-            cap = 9 * self.g.n_plots if name in BUFFS else None  # a buff covers at most every tile
+            cap = (9 * self.g.n_plots if name in BUFFS
+                   else len(self.singles) if name == "crops present" else None)
             report = _ProgressReporter(name, step, len(goals), on_progress, expr,
                                        weight, max_spread, cap)
             with _StopWatcher(solver, stop) as watcher:

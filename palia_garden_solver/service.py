@@ -10,7 +10,8 @@ import time
 from dataclasses import dataclass, field
 
 from analysis import analyse
-from crops import BIG_KEYS, BUFF_NAMES, BUFFS, CROPS, FERTILISERS, SINGLE_KEYS
+from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
+                   FERTILISERS, SINGLE_KEYS)
 from errors import InputError
 from geometry import garden_for_plot_count, garden_from_shape
 from model import GardenModel
@@ -29,6 +30,8 @@ class Result:
     code: str | None                 # planner code, or None if it can't be made
     note: str                        # why there's no code, or a caution
     ranking: list = field(default_factory=list)  # [(goal, value, proven)]
+    crop_choice: str = "gold"
+    missing: list = field(default_factory=list)  # Cooking: allowed crops that didn't fit
     status: str = "OK"               # "OK", "STOPPED" or "CHECK"
     seconds: float = 0.0
 
@@ -89,7 +92,8 @@ def solve(o, on_progress=None, stop=None):
     for k in o.include:
         model.require_crop(k)
     t0 = time.time()
-    layout, ranking, status = model.solve_ranked(o.ranked, o.time, on_progress, stop)
+    layout, ranking, status = model.solve_ranked(o.ranked, o.time, on_progress, stop,
+                                                 o.crop_choice)
     if layout is None:
         if status == "INFEASIBLE":
             raise InputError("No layout can meet these requirements. Try fewer required "
@@ -99,8 +103,12 @@ def solve(o, on_progress=None, stop=None):
         raise InputError(f"No layout found in the time allowed ({status}). Try more time.")
     layout.suffix = with_level(start.suffix if start else "", o.level)
     layout.fert = o.fert if o.fert is not None else (start.fert if start else "")
+    missing = []
+    if o.crop_choice == "cooking":
+        used = set(layout.grid.values())
+        missing = [CROPS[k].name for k in singles_for(o) if k not in used]
     return _package(layout, garden, o, ranking=ranking, status=status,
-                    seconds=time.time() - t0)
+                    seconds=time.time() - t0, crop_choice=o.crop_choice, missing=missing)
 
 
 def result_to_dict(r):
@@ -132,6 +140,7 @@ def result_to_dict(r):
         "coverage": coverage,
         "touching": [[list(a), list(b)] for a, b in r.touching],
         "ranking": [{"goal": g, "value": v, "proven": p} for g, v, p in r.ranking],
+        "crop_choice": r.crop_choice, "missing": r.missing,
         "code": r.code, "note": r.note,
     }
 
@@ -149,7 +158,9 @@ def meta_dict():
             "singles": [crop(k) for k in SINGLE_KEYS],
             "bigs": [crop(k) for k in BIG_KEYS],
             "buffs": [{"key": b, "name": BUFF_NAMES[b]} for b in BUFFS],
-            "fertilisers": [{"key": k, "name": v} for k, v in FERTILISERS.items()]}
+            "fertilisers": [{"key": k, "name": v} for k, v in FERTILISERS.items()],
+            "crop_choices": [{"key": k, "name": v} for k, v in CROP_CHOICES.items()],
+            "cooking_main": list(COOKING_MAIN)}
 
 
 def decode_summary(code):

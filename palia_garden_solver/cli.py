@@ -9,10 +9,12 @@ from __future__ import annotations
 import argparse
 import threading
 
-from crops import BIG_KEYS, BUFFS, CROPS, FERTILISERS, SINGLE_KEYS
+from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
+                   FERTILISERS, SINGLE_KEYS)
 from errors import InputError
 from geometry import garden_from_shape
-from options import DEFAULT_TIME, Options, big_counts_text, buff_list, crop_key, crop_list
+from options import (DEFAULT_TIME, Options, big_counts_text, buff_list, crop_choice_text,
+                     crop_key, crop_list)
 from planner_code import decode, level_in
 from service import check, solve
 
@@ -65,6 +67,17 @@ def print_check(r):
             print(f"    {gap}")
 
 
+def ranking_label(goal, value, crop_choice):
+    """A results line in the player's terms rather than the solver's."""
+    if goal in BUFF_NAMES:
+        return f"{BUFF_NAMES[goal]} tiles: {value}"
+    if goal == "crops present":
+        return f"Different crops in the garden: {value}"
+    if goal == "cooking balance":
+        return f"Fewest of any main cooking crop: {value}"
+    return f"Crop choice: {crop_choice.capitalize()}"
+
+
 def print_solution(r):
     print(f"\nSolved in {r.seconds:.0f}s" + (" (stopped early)" if r.status == "STOPPED" else "")
           + "\n")
@@ -72,7 +85,11 @@ def print_solution(r):
     print_coverage(r)
     print("\nRanking results:")
     for name, value, proven in r.ranking:
-        print(f"  {name:<16} {value:>4}  {'best possible' if proven else 'best found (not proven)'}")
+        print(f"  {ranking_label(name, value, r.crop_choice):<42} "
+              f"{'best possible' if proven else 'best found (not proven)'}")
+    if r.missing:
+        print(f"\nNo room for: {', '.join(r.missing)} (the garden is too small "
+              "for every crop alongside the buffs).")
     print("\nPlanner code:" if r.code else "\nPlanner code: not available")
     print(r.code or r.note)
     if r.code and r.note:
@@ -254,6 +271,12 @@ def ask_crops(o):
             raise InputError(f"{', '.join(clash)} is also in the 'never use' list.")
         return keys
     o.include = ask("Use each of these at least once", convert, default="")
+    print("\nWhen several crops give the same buff, which should the solver favor?")
+    for key, text in CROP_CHOICES.items():
+        print(f"  {key:<10} {text.split(': ', 1)[1]}")
+    names = ", ".join(CROPS[k].name.lower() for k in COOKING_MAIN)
+    print(f"  (The main cooking crops are {names}.)")
+    o.crop_choice = ask("Crop choice", crop_choice_text, default="gold")
 
 
 def ask_output(o, start):
@@ -294,6 +317,7 @@ def print_summary(o):
     print(f"  Ranked buffs:   {', '.join(o.ranked) or 'none'}")
     print(f"  Never use:      {', '.join(o.exclude) or 'none'}")
     print(f"  Use at least:   {', '.join(o.include) or 'none'}")
+    print(f"  Crop choice:    {o.crop_choice}")
     print(f"  Fertiliser:     {FERTILISERS.get(o.fert, 'none')}")
     print(f"  Gardening lvl:  {o.level if o.level else 'not set'}")
     print(f"  Time limit:     {o.time:.0f} s")
@@ -353,6 +377,8 @@ def options_from_flags(argv):
     p.add_argument("--rank", default="", help="buffs to maximise in order, e.g. harvest,quality")
     p.add_argument("--exclude", default="", help="crops never to use, e.g. O,W")
     p.add_argument("--include", default="", help="crops to use at least once, e.g. Cr,Co")
+    p.add_argument("--crops", default="gold", choices=list(CROP_CHOICES),
+                   help="how to choose between crops with the same buff (default gold)")
     p.add_argument("--fert", help="fertiliser letter for the output code, e.g. H")
     p.add_argument("--level", type=int, help="gardening skill level for the planner code")
     p.add_argument("--time", type=float, default=DEFAULT_TIME,
@@ -368,7 +394,7 @@ def options_from_flags(argv):
         cross_joins=not a.no_cross_joins, required=required,
         ranked=buff_list(a.rank, exclude=required),
         exclude=crop_list(a.exclude, SINGLE_KEYS), include=crop_list(a.include, SINGLE_KEYS),
-        fert=a.fert, level=a.level, time=a.time, check=a.check)
+        fert=a.fert, level=a.level, time=a.time, check=a.check, crop_choice=a.crops)
 
 
 

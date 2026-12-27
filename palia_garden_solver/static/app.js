@@ -170,6 +170,25 @@ function buildCropTable() {
   }
 }
 
+function buildCropChoice() {
+  for (const c of meta.crop_choices) {
+    $("crop-choice").appendChild(el("option", { value: c.key }, c.name.split(": ")[0]));
+  }
+  $("crop-choice").addEventListener("change", refreshCropChoiceHint);
+  refreshCropChoiceHint();
+}
+
+function refreshCropChoiceHint() {
+  const c = meta.crop_choices.find((x) => x.key === $("crop-choice").value);
+  const desc = c.name.split(": ")[1];
+  let text = desc.charAt(0).toUpperCase() + desc.slice(1) + ".";
+  if (c.key === "cooking") {
+    const names = meta.cooking_main.map((k) => meta.singles.find((s) => s.key === k)?.name.toLowerCase());
+    text += ` Main cooking crops: ${names.join(", ")}.`;
+  }
+  $("crop-choice-hint").textContent = text + " You can still swap crops of the same buff in the planner.";
+}
+
 function buildFertSelect() {
   for (const f of meta.fertilisers) $("fert").appendChild(el("option", { value: f.key }, f.name));
 }
@@ -250,6 +269,7 @@ function collect() {
     fert: $("fert").value,
     level: $("level").value,
     time: $("time").value,
+    crop_choice: $("crop-choice").value,
   };
 }
 
@@ -290,8 +310,13 @@ function startPolling(job) {
   pollTimer = setInterval(poll, POLL_MS);
 }
 
+// Tie-break steps: their running score means nothing to the player.
+const TIE_BREAKS = ["cooking balance", "crop value"];
+
 function goalText(goal) {
-  if (goal === "crop preference") return "choosing the preferred crop for each spot";
+  if (goal === "crops present") return "fitting in every crop";
+  if (goal === "cooking balance") return "balancing the main cooking crops";
+  if (goal === "crop value") return "choosing the best crop for each spot";
   const name = meta.buffs.find((b) => b.key === goal)?.name || goal;
   return `maximizing tiles that get ${name}`;
 }
@@ -304,8 +329,8 @@ async function poll() {
   $("progress-bar").style.width = `${Math.min(100, (100 * job.elapsed) / job.time_limit)}%`;
   $("progress-text").textContent = p
     ? `Step ${p.step} of ${p.steps}: ${goalText(p.goal)}.` +
-      (` Best so far ${p.best}` +
-        (p.goal !== "crop preference" && p.bound != null ? ` (it can't go above ${p.bound})` : "") + ".") +
+      (TIE_BREAKS.includes(p.goal) ? "" : ` Best so far ${p.best}` +
+        (p.bound != null ? ` (it can't go above ${p.bound})` : "") + ".") +
       ` ${Math.round(job.elapsed)} s of up to ${job.time_limit} s.`
     : `Searching… ${Math.round(job.elapsed)} s`;
   if (job.state === "done") { finishPolling(); renderResult(job.result, false); }
@@ -342,17 +367,30 @@ function renderResult(r, isCheck) {
     ? "Identical crops touching (they don't buff each other): " +
       r.touching.map(([a, b]) => `row ${a[0] + 1} col ${a[1] + 1} / row ${b[0] + 1} col ${b[1] + 1}`).join("; ")
     : "";
+  const missing = $("missing");
+  missing.hidden = !(r.missing && r.missing.length);
+  missing.textContent = missing.hidden ? ""
+    : `No room for: ${r.missing.join(", ")}. The garden is too small for every crop alongside the buffs.`;
   $("ranking-box").hidden = !r.ranking.length;
   $("ranking").innerHTML = "";
   for (const g of r.ranking) {
-    const label = g.goal === "crop preference" ? "Crop preference score" : (meta.buffs.find((b) => b.key === g.goal)?.name || g.goal) + " tiles";
-    $("ranking").appendChild(el("li", {}, `${label}: ${g.value} — ${g.proven ? "best possible" : "best found (not proven)"}`));
+    const label = rankingLabel(g, r.crop_choice);
+    $("ranking").appendChild(el("li", {}, `${label} — ${g.proven ? "best possible" : "best found (not proven)"}`));
   }
   $("out-code").value = r.code || "";
   $("copy").disabled = !r.code;
   $("copy-msg").textContent = "";
   $("out-note").textContent = r.code ? (r.note ? `Note: ${r.note}` : "") : r.note;
   $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function rankingLabel(g, choice) {
+  const buff = meta.buffs.find((b) => b.key === g.goal);
+  if (buff) return `${buff.name} tiles: ${g.value}`;
+  if (g.goal === "crops present") return `Different crops in the garden: ${g.value}`;
+  if (g.goal === "cooking balance") return `Fewest of any main cooking crop: ${g.value}`;
+  const name = meta.crop_choices.find((c) => c.key === choice)?.name.split(": ")[0] || choice;
+  return `Crop choice: ${name}`;
 }
 
 function drawGarden(r) {
@@ -455,6 +493,7 @@ async function init() {
   buildBuffTable();
   buildCropTable();
   buildFertSelect();
+  buildCropChoice();
   for (const r of document.querySelectorAll('input[name="start"], input[name="codemode"]')) r.addEventListener("change", refreshMode);
   $("auto-shape").addEventListener("change", refreshMode);
   $("plots").addEventListener("input", refreshPlotGrid);

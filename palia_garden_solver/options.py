@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from crops import BIG_KEYS, BUFFS, CROPS, FERTILISERS, SINGLE_KEYS
+from crops import BIG_KEYS, BUFFS, CROP_CHOICES, CROPS, FERTILISERS, SINGLE_KEYS
 from errors import InputError
 from geometry import garden_from_shape
 
@@ -33,6 +33,7 @@ class Options:
     fert: str | None = None   # fertiliser letter for output (None = from code)
     level: int | None = None  # gardening skill level for the planner (None = from code)
     time: float = DEFAULT_TIME  # solver seconds in total
+    crop_choice: str = "gold"   # gold, preserves or cooking (see crops.CROP_CHOICES)
     check: bool = False       # only report on the code's layout
 
     def __post_init__(self):
@@ -65,6 +66,13 @@ def buff_list(text, limit=None, exclude=()):
     if limit and len(names) > limit:
         raise InputError(f"At most {limit} buffs.")
     return names
+
+
+def crop_choice_text(text):
+    choice = text.strip().lower()
+    if choice not in CROP_CHOICES:
+        raise InputError(f"Crop choice must be one of: {', '.join(CROP_CHOICES)}.")
+    return choice
 
 
 def big_counts_text(text):
@@ -127,4 +135,5 @@ def options_from_dict(d):
     o.fert = crop_key(fert, list(FERTILISERS)) if fert else ""
     o.level = _number(d.get("level"), "Gardening level", 1, 100, allow_blank=True)
     o.time = _number(d.get("time", DEFAULT_TIME), "the time limit", 10, 3600)
+    o.crop_choice = crop_choice_text(d.get("crop_choice") or "gold")
     return o

@@ -55,8 +55,13 @@ with no Flask; see [Docs/Web_server_setup.md](Docs/Web_server_setup.md).
 - *Required* buffs (up to two) are given to every crop, or no layout is made.
 - *Ranked* buffs are maximised in strict order, each scored by the tiles that
   actually receive it (a tree or bush counts all its tiles).
-- Within those rules it picks the higher-value crop for each spot, but it
-  doesn't optimise profit: swap crops of the same buff in the planner for that.
+- Among crops that give the same buffs, the *crop choice* decides: **Gold**
+  (best raw value), **Preserves** (best jarred value), or **Cooking** (every
+  crop at least once, then onion, potato, rice, wheat, tomato and carrot
+  balanced). It's a starting point: swap crops of the same buff in the
+  planner to fine-tune.
+- Time goes mostly to your top priorities: earlier steps get a larger share,
+  tie-breaks a few seconds, and time a step doesn't need rolls forward.
 
 ## Project layout
 

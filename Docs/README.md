@@ -30,7 +30,13 @@ because the program is new and not code-signed. Click **More info**, then
 4. **Buffs**: *Required* buffs (up to two, usually Water Retain and Weed
    Block) are given to every crop. *Ranked* buffs are then maximised in the
    order you number them. Leave out any buff you cover with fertilizer.
-5. **Crops**: tick any you never want, or want at least one of.
+5. **Crops**: tick any you never want, or want at least one of. Then choose
+   what to favor when several crops give the same buff:
+   - **Gold**: crops that sell best raw.
+   - **Preserves**: crops worth the most as preserves.
+   - **Cooking**: at least one of every crop, with onion, potato, rice,
+     wheat, tomato and carrot kept as even as the buffs allow. If the garden
+     is too small for every crop, the result says which didn't fit.
 6. **Planner code settings**: fertilizer, your Gardening level, and the time
    limit. 60 seconds suits most PCs; on an older or slower one, try 120.
 

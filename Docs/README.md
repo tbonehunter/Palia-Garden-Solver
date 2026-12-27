@@ -1,7 +1,7 @@
 # Palia Garden Solver
 
 Designs a starting layout for your Palia garden: every crop watered and
-weed-free by its neighbours, the buffs you choose maximised in order, and a
+weed-free by its neighbors, the buffs you choose maximized in order, and a
 code you paste into the [Palia Garden Planner](https://palia-garden-planner.vercel.app/)
 to see the garden and fine-tune it.
 
@@ -25,10 +25,12 @@ because the program is new and not code-signed. Click **More info**, then
 1. **Starting point**: design a new garden, or paste a Garden Planner code
    to check it or rebuild it.
 2. **Garden shape**: enter how many 3x3 plots you have and click the grid to
-   match how they join, or let the solver choose.
+   match how they join, or let the solver choose. If it chooses, it keeps the
+   garden compact; it may still split it into pieces when that helps the
+   buffs, but the pieces stay close together.
 3. **Trees and bushes**: how many of each you want.
 4. **Buffs**: *Required* buffs (up to two, usually Water Retain and Weed
-   Block) are given to every crop. *Ranked* buffs are then maximised in the
+   Block) are given to every crop. *Ranked* buffs are then maximized in the
    order you number them. Leave out any buff you cover with fertilizer.
 5. **Crops**: tick any you never want, or want at least one of. Then choose
    what to favor when several crops give the same buff:
@@ -40,8 +42,31 @@ because the program is new and not code-signed. Click **More info**, then
 6. **Planner code settings**: fertilizer, your Gardening level, and the time
    limit. 60 seconds suits most PCs; on an older or slower one, try 120.
 
-Click **Design garden**. You can click **Stop and use best so far** at any
-time to keep the best layout found.
+Click **Design garden**. The progress panel shows which step it's on and the
+best score so far. You can click **Stop and use best so far** at any time to
+keep the best layout found.
+
+To check an existing garden instead, choose **Start from a Garden Planner
+code**, paste the code, and pick **Just check it for gaps**.
+
+## Reading the results
+
+- **The garden**: each tile shows its crop code, colored by the buff it
+  gives. Trees and bushes are outlined. A gap between squares marks the
+  join between two plots.
+- **Crops**: how many of each crop the layout uses.
+- **Buff coverage**: for each buff, how many tiles receive it, for example
+  "68/81 tiles". Under a buff you asked for, a line such as "5 crops without
+  Weed Block (13 tiles)" lists what misses out. The two numbers differ
+  because a tree is one crop but nine tiles.
+- **Identical crops touching**: only shown when checking a code. Two of the
+  same crop side by side don't buff each other.
+- **No room for**: only with the Cooking choice, when the garden is too small
+  to fit every crop alongside the buffs.
+- **Ranking results**: one line per step, in priority order, each marked
+  **best possible** (the solver proved nothing better exists) or **best
+  found** (the best it found in the time allowed; more time might do
+  better).
 
 ## Loading the result into the Garden Planner
 

@@ -96,6 +96,12 @@ td.center, th.center { text-align: center; }
   font-size: 12px; font-weight: 600; border-radius: 3px;
 }
 .tile.empty { background: transparent; }
+/* fertiliser marker: a small letter in the tile's corner */
+.tile { position: relative; }
+.tile .fert {
+  position: absolute; right: 1px; bottom: 0;
+  font-size: 9px; font-weight: 700; color: #5a4a2a;
+}
 .tile.big.buff-water { background: var(--water-big); }
 .tile.big.buff-weed { background: var(--weed-big); }
 .tile.big.buff-harvest { background: var(--harvest-big); }

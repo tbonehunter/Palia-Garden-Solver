@@ -10,7 +10,7 @@ import argparse
 import threading
 
 from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
-                   FERTILISERS, SINGLE_KEYS)
+                   FERT_BUFF, FERTILISERS, SINGLE_KEYS)
 from errors import InputError
 from geometry import garden_from_shape
 from options import (DEFAULT_TIME, Options, big_counts_text, buff_list, crop_choice_text,
@@ -67,6 +67,15 @@ def print_check(r):
             print(f"    {gap}")
 
 
+def fill_text(letter, count):
+    """e.g. 'Needs 23 Harvest Boost for 100% Harvest Boost'."""
+    buff = FERT_BUFF[letter]
+    goal = f"100% {BUFF_NAMES[buff]}" if buff else "every crop"
+    if not count:
+        return f"No {FERTILISERS[letter]} needed: the crops already give {goal}"
+    return f"Needs {count} {FERTILISERS[letter]} for {goal}"
+
+
 def ranking_label(goal, value, crop_choice):
     """A results line in the player's terms rather than the solver's."""
     if goal in BUFF_NAMES:
@@ -90,6 +99,8 @@ def print_solution(r):
     if r.missing:
         print(f"\nNo room for: {', '.join(r.missing)} (the garden is too small "
               "for every crop alongside the buffs).")
+    if r.fill:
+        print(f"\n{fill_text(r.fill, r.fill_count)} (shown in the planner code).")
     print("\nPlanner code:" if r.code else "\nPlanner code: not available")
     print(r.code or r.note)
     if r.code and r.note:
@@ -283,10 +294,10 @@ def ask_output(o, start):
     print_heading("Output")
     for letter, name in FERTILISERS.items():
         print(f"  {letter} = {name}")
-    default = start.fert if start and start.fert else ""
-    print("Fertiliser to show on every crop in the planner code, or Enter for none.")
-    o.fert = ask("Fertiliser letter",
-                 lambda t: crop_key(t, list(FERTILISERS)) if t else "", default=default)
+    print("The planner code can show fertiliser on every crop that needs it for 100%")
+    print("coverage of one buff (Speedy Gro goes on every crop). Enter for none.")
+    o.fill = ask("Fertiliser letter",
+                 lambda t: crop_key(t, list(FERTILISERS)) if t else "", default="")
     print("\nThe planner uses your Gardening skill level to estimate star quality.")
     default = level_in(start.suffix) if start else None
     o.level = ask("Gardening skill level (Enter to skip)",
@@ -318,7 +329,7 @@ def print_summary(o):
     print(f"  Never use:      {', '.join(o.exclude) or 'none'}")
     print(f"  Use at least:   {', '.join(o.include) or 'none'}")
     print(f"  Crop choice:    {o.crop_choice}")
-    print(f"  Fertiliser:     {FERTILISERS.get(o.fert, 'none')}")
+    print(f"  Fertiliser:     {FERTILISERS[o.fill] + ' where needed' if o.fill else 'none'}")
     print(f"  Gardening lvl:  {o.level if o.level else 'not set'}")
     print(f"  Time limit:     {o.time:.0f} s")
 
@@ -379,7 +390,8 @@ def options_from_flags(argv):
     p.add_argument("--include", default="", help="crops to use at least once, e.g. Cr,Co")
     p.add_argument("--crops", default="gold", choices=list(CROP_CHOICES),
                    help="how to choose between crops with the same buff (default gold)")
-    p.add_argument("--fert", help="fertiliser letter for the output code, e.g. H")
+    p.add_argument("--fill", default="", type=lambda t: crop_key(t, list(FERTILISERS)),
+                   help="fertiliser letter to place wherever needed for 100%% coverage, e.g. H")
     p.add_argument("--level", type=int, help="gardening skill level for the planner code")
     p.add_argument("--time", type=float, default=DEFAULT_TIME,
                    help=f"solver seconds (default {DEFAULT_TIME})")
@@ -394,7 +406,7 @@ def options_from_flags(argv):
         cross_joins=not a.no_cross_joins, required=required,
         ranked=buff_list(a.rank, exclude=required),
         exclude=crop_list(a.exclude, SINGLE_KEYS), include=crop_list(a.include, SINGLE_KEYS),
-        fert=a.fert, level=a.level, time=a.time, check=a.check, crop_choice=a.crops)
+        fill=a.fill, level=a.level, time=a.time, check=a.check, crop_choice=a.crops)
 
 
 

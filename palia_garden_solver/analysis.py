@@ -3,7 +3,7 @@
 well as layouts pasted in from the planner."""
 from __future__ import annotations
 
-from crops import CROPS, NEED
+from crops import CROPS, FERT_BUFF, NEED
 from geometry import border, neighbours
 
 
@@ -21,6 +21,20 @@ def big_givers(layout, cells, buff, dims):
     return sum(1 for n in border(cells, *dims)
                if n in layout.grid and CROPS[layout.grid[n]].size == 1
                and CROPS[layout.grid[n]].buff == buff)
+
+
+def fertiliser_tiles(layout, letter, dims):
+    """Where fertiliser `letter` must go for every crop to have its buff:
+    each single-tile crop that doesn't receive the buff from a neighbour,
+    and the first tile of each tree or bush short of givers. Speedy Gro
+    matches no crop buff, so it goes on every crop."""
+    buff = FERT_BUFF[letter]
+    big_cells = {t for _, cells in layout.big for t in cells}
+    tiles = [t for t in sorted(layout.grid) if t not in big_cells
+             and (buff is None or not receives(layout, t, buff, dims))]
+    tiles += [cells[0] for k, cells in layout.big
+              if buff is None or big_givers(layout, cells, buff, dims) < NEED[CROPS[k].size]]
+    return sorted(tiles)
 
 
 def analyse(layout, buffs, dims):

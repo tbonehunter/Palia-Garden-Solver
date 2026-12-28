@@ -31,7 +31,9 @@ because the program is new and not code-signed. Click **More info**, then
 3. **Trees and bushes**: how many of each you want.
 4. **Buffs**: *Required* buffs (up to two, usually Water Retain and Weed
    Block) are given to every crop. *Ranked* buffs are then maximized in the
-   order you number them. Leave out any buff you cover with fertilizer.
+   order you number them. Leave out any buff you'll cover with fertilizer on
+   every tile; keep a buff ranked if you'll fertilize only the gaps (see
+   step 6), since every tile the crops cover saves one fertilizer.
 5. **Crops**: tick any you never want, or want at least one of. Then choose
    what to favor when several crops give the same buff:
    - **Gold**: crops that sell best raw.
@@ -39,9 +41,13 @@ because the program is new and not code-signed. Click **More info**, then
    - **Cooking**: at least one of every crop, with onion, potato, rice,
      wheat, tomato and carrot kept as even as the buffs allow. If the garden
      is too small for every crop, the result says which didn't fit.
-6. **Planner code settings**: fertilizer, your Gardening level, and the time
-   limit. The default of 120 seconds is plenty; most gardens finish well
-   before it.
+6. **Planner code settings**: tick **Show fertilizer needed…** and choose a
+   fertilizer to have it placed on every crop that doesn't already get its
+   buff from a neighbor, for 100% coverage. For example, Harvest Boost goes
+   only on crops without Harvest Boost, and a tree or bush needs one. Speedy
+   Gro matches no crop buff, so it goes on every crop. Then set your
+   Gardening level and the time limit. The default of 120 seconds is plenty;
+   most gardens finish well before it.
 
 Click **Design garden**. The progress panel shows which step it's on and the
 best score so far. You can click **Stop and use best so far** at any time to
@@ -55,6 +61,9 @@ code**, paste the code, and pick **Just check it for gaps**.
 - **The garden**: each tile shows its crop code, colored by the buff it
   gives. Trees and bushes are outlined. A gap between squares marks the
   join between two plots.
+- **Fertilizer**: if you asked for it, a small letter in a tile's corner
+  marks where it goes, and a line such as "Needs 9 Harvest Boost for 100%
+  Harvest Boost" tells you how much to make. It's in the planner code too.
 - **Crops**: how many of each crop the layout uses.
 - **Buff coverage**: for each buff, how many tiles receive it, for example
   "68/81 tiles". Under a buff you asked for, a line such as "5 crops without

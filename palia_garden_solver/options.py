@@ -31,7 +31,8 @@ class Options:
     ranked: list = None       # buffs to maximise, in order
     exclude: list = None      # single-tile crops never used
     include: list = None      # single-tile crops used at least once
-    fert: str | None = None   # fertiliser letter for output (None = from code)
+    fill: str = ""            # fertiliser letter to place wherever it's needed for
+                              # every crop to have its buff ("" = none)
     level: int | None = None  # gardening skill level for the planner (None = from code)
     time: float = DEFAULT_TIME  # solver seconds in total
     crop_choice: str = "gold"   # gold, preserves or cooking (see crops.CROP_CHOICES)
@@ -132,8 +133,8 @@ def options_from_dict(d):
     clash = set(o.exclude) & set(o.include)
     if clash:
         raise InputError(f"{', '.join(sorted(clash))} can't be both excluded and included.")
-    fert = (d.get("fert") or "").strip()
-    o.fert = crop_key(fert, list(FERTILISERS)) if fert else ""
+    fill = (d.get("fill") or "").strip()
+    o.fill = crop_key(fill, list(FERTILISERS)) if fill else ""
     o.level = _number(d.get("level"), "Gardening level", 1, 100, allow_blank=True)
     o.time = _number(d.get("time", DEFAULT_TIME), "the time limit", 10, 3600)
     o.crop_choice = crop_choice_text(d.get("crop_choice") or "gold")

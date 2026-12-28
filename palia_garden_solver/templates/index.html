@@ -68,7 +68,10 @@
 
     <section id="output-section">
       <h2>6. Planner code settings</h2>
-      <label>Fertilizer on every crop <select id="fert"><option value="">None</option></select></label>
+      <label><input type="checkbox" id="fill-on"> Show fertilizer needed on each tile that requires it for 100% coverage</label>
+      <label>Coverage of <select id="fill" disabled></select></label>
+      <p class="hint">Fertilizer goes only on crops that don't already get that buff from a neighbor
+        (a tree or bush counts as one). Speedy Gro goes on every crop.</p>
       <label>Gardening skill level <input type="number" id="level" min="1" max="100" placeholder="optional"></label>
       <label>Time limit (seconds) <input type="number" id="time" min="10" max="3600" value="120"></label>
       <p class="hint">More time can find a better layout; most gardens finish well before the limit.
@@ -102,6 +105,7 @@
     <div id="coverage"></div>
     <div id="touching" class="warning" hidden></div>
     <div id="missing" class="warning" hidden></div>
+    <p id="fill-msg" hidden></p>
     <div id="ranking-box">
       <h3>Ranking results</h3>
       <ul id="ranking"></ul>

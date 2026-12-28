@@ -6,12 +6,19 @@ from the same template the PC version uses, so the two never drift apart.
 Run on the server after cloning or pulling the repository:
     ~/private/gsvenv/bin/python ~/private/Palia-Garden-Solver/web_php/deploy.py /home/nortek/www/mods
 
-Copies: index.html (generated), app.js, style.css, api.php.
+Writes into the folder:
+  index.html  generated from templates/index.html
+  app.js, style.css, api.php
+  meta.json   the form's crop and buff data, so page loads don't start Python
+  .htaccess   only a section between "BEGIN/END Palia Garden Solver" marker
+              lines, holding security headers; anything else in the file
+              (such as password protection) is left exactly as it is
 The page's editable text comes from the files the template includes, such
 as templates/topnotice.html and templates/notice.html (both versions), and
 from web_php/web_notice.html (web version only).
-Never touches .htaccess (the folder's password protection) or config.local.php.
+Never touches config.local.php.
 """
+import json
 import re
 import shutil
 import sys
@@ -20,6 +27,21 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 PKG = REPO / "palia_garden_solver"
 DEFAULT_TARGET = "/home/nortek/www/mods"
+
+HTACCESS_BEGIN = "# BEGIN Palia Garden Solver (written by deploy.py; changes inside are replaced)"
+HTACCESS_END = "# END Palia Garden Solver"
+# Browsers follow these: no sniffing file types, no framing the page inside
+# other sites, scripts and data only from this site.
+HTACCESS_BLOCK = f"""{HTACCESS_BEGIN}
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "same-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+</IfModule>
+{HTACCESS_END}
+"""
 
 
 def read_version() -> str:
@@ -50,11 +72,39 @@ def build_index(version: str) -> str:
     html = html.replace("{{ url_for('static', filename='app.js') }}", "app.js")
     # No Quit button on a web server: there's nothing on the player's PC to stop.
     html = re.sub(r'\s*<button id="quit"[^>]*>Quit</button>', "", html)
-    html = html.replace('<script src="app.js"></script>',
-                        '<script>window.GS_SERVER = "php";</script>\n<script src="app.js"></script>')
+    # Tell app.js it talks to api.php. An attribute rather than an inline
+    # script, so the security policy can forbid inline scripts entirely.
+    html = html.replace('<html lang="en">', '<html lang="en" data-server="php">', 1)
+    if 'data-server="php"' not in html:
+        sys.exit('ERROR: the template\'s <html lang="en"> line is missing or changed.')
     if "{{" in html or "{%" in html:
         sys.exit("ERROR: the template has parts deploy.py doesn't know how to convert.")
     return html
+
+
+def write_meta(target: Path) -> bool:
+    """Save the form data so api.php can serve it without starting Python."""
+    sys.path.insert(0, str(PKG))
+    try:
+        from service import meta_dict  # needs OR-Tools: run with the venv's Python
+    except ImportError as e:
+        print(f"\nNOTE: couldn't build meta.json ({e}); page loads will start Python instead.")
+        return False
+    (target / "meta.json").write_text(json.dumps(meta_dict()), encoding="utf-8")
+    return True
+
+
+def update_htaccess(target: Path) -> bool:
+    """Replace (or add) only this tool's marked section of .htaccess.
+    Returns True if the folder has password protection."""
+    path = target / ".htaccess"
+    text = read_optional(path)
+    pattern = re.compile(re.escape(HTACCESS_BEGIN) + r".*?" + re.escape(HTACCESS_END) + r"\n?",
+                         re.DOTALL)
+    text = pattern.sub("", text).rstrip("\n")
+    text = (text + "\n\n" if text else "") + HTACCESS_BLOCK
+    path.write_text(text, encoding="utf-8")
+    return "authtype" in text.lower()
 
 
 def main(argv) -> int:
@@ -66,12 +116,19 @@ def main(argv) -> int:
     for src in (PKG / "static" / "app.js", PKG / "static" / "style.css",
                 REPO / "web_php" / "api.php"):
         shutil.copy2(src, target / src.name)
+    wrote_meta = write_meta(target)
+    protected = update_htaccess(target)
     print(f"Deployed Palia Garden Solver {version} to {target}:")
     for name in ("index.html", "app.js", "style.css", "api.php"):
         print(f"  {name}")
-    if not (target / ".htaccess").exists():
-        print("\nWARNING: no .htaccess found. Password-protect this folder in the "
-              "control panel before using the page.")
+    if wrote_meta:
+        print("  meta.json")
+    print("  .htaccess (security headers section)")
+    if protected:
+        print("\nThe folder is password-protected.")
+    else:
+        print("\nThe folder is public (no password protection found). The waiting line, "
+              "time cap and daily CPU budget in api.php limit the load.")
     return 0
 
 

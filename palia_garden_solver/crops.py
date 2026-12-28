@@ -55,6 +55,8 @@ BUFF_NAMES = {"water": "Water Retain", "weed": "Weed Block",
 # Planner fertiliser letters, confirmed against planner test codes.
 FERTILISERS = {"H": "Harvest Boost", "Q": "Quality Up", "S": "Speedy Gro",
                "Y": "Hydrate Pro", "W": "Weed Block"}
+# The buff each fertiliser gives; Speedy Gro matches no crop buff.
+FERT_BUFF = {"H": "harvest", "Q": "quality", "S": None, "Y": "water", "W": "weed"}
 NEED = {2: 2, 3: 3}  # givers a big crop needs, by size
 PLANNER_PART = "N"   # planner marker for the other tiles of a big crop
 CODE_TO_KEY = {c.code: k for k, c in CROPS.items() if c.code}

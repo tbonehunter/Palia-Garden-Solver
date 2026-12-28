@@ -9,9 +9,9 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from analysis import analyse
+from analysis import analyse, fertiliser_tiles
 from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
-                   FERTILISERS, SINGLE_KEYS)
+                   FERT_BUFF, FERTILISERS, SINGLE_KEYS)
 from errors import InputError
 from geometry import garden_for_plot_count, garden_from_shape
 from model import GardenModel
@@ -32,6 +32,8 @@ class Result:
     ranking: list = field(default_factory=list)  # [(goal, value, proven)]
     crop_choice: str = "gold"
     missing: list = field(default_factory=list)  # Cooking: allowed crops that didn't fit
+    fill: str = ""                   # fertiliser letter placed for full coverage
+    fill_count: int = 0              # how many of it: a tree or bush counts once
     status: str = "OK"               # "OK", "STOPPED" or "CHECK"
     seconds: float = 0.0
 
@@ -102,13 +104,23 @@ def solve(o, on_progress=None, stop=None):
             raise InputError("Stopped before any layout was found.")
         raise InputError(f"No layout found in the time allowed ({status}). Try more time.")
     layout.suffix = with_level(start.suffix if start else "", o.level)
-    layout.fert = o.fert if o.fert is not None else (start.fert if start else "")
+    fill_count = add_fertiliser(layout, garden, o.fill)
     missing = []
     if o.crop_choice == "cooking":
         used = set(layout.grid.values())
         missing = [CROPS[k].name for k in singles_for(o) if k not in used]
     return _package(layout, garden, o, ranking=ranking, status=status,
-                    seconds=time.time() - t0, crop_choice=o.crop_choice, missing=missing)
+                    seconds=time.time() - t0, crop_choice=o.crop_choice, missing=missing,
+                    fill=o.fill, fill_count=fill_count)
+
+
+def add_fertiliser(layout, garden, letter):
+    """Put fertiliser `letter` on every crop that needs it for full coverage
+    of its buff (none if letter is ""); return how many are needed."""
+    dims = (garden.rows * 3, garden.cols * 3)
+    tiles = fertiliser_tiles(layout, letter, dims) if letter else []
+    layout.ferts = {t: letter for t in tiles}
+    return len(tiles)
 
 
 def result_to_dict(r):
@@ -125,7 +137,8 @@ def result_to_dict(r):
             k = grid.get((row, col))
             line.append(None if k is None else {
                 "key": k, "buff": CROPS[k].buff, "size": CROPS[k].size,
-                "anchor": (row, col) in anchors, "group": group.get((row, col))})
+                "anchor": (row, col) in anchors, "group": group.get((row, col)),
+                "fert": r.layout.ferts.get((row, col), "")})
         cells.append(line)
     used = sorted(set(grid.values()), key=lambda k: (BUFFS.index(CROPS[k].buff), k))
     legend = [{"key": k, "name": CROPS[k].name, "buff": CROPS[k].buff,
@@ -141,6 +154,8 @@ def result_to_dict(r):
         "touching": [[list(a), list(b)] for a, b in r.touching],
         "ranking": [{"goal": g, "value": v, "proven": p} for g, v, p in r.ranking],
         "crop_choice": r.crop_choice, "missing": r.missing,
+        "fill": ({"key": r.fill, "name": FERTILISERS[r.fill], "count": r.fill_count,
+                  "buff": BUFF_NAMES.get(FERT_BUFF[r.fill])} if r.fill else None),
         "code": r.code, "note": r.note,
     }
 
@@ -173,4 +188,4 @@ def decode_summary(code):
     for k, _ in layout.big:
         counts[k] = counts.get(k, 0) + 1
     return {"shape": shape, "plots": len(cand), "big": counts,
-            "fert": layout.fert, "level": level_in(layout.suffix)}
+            "level": level_in(layout.suffix)}

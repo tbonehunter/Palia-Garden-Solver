@@ -15,8 +15,9 @@ let currentJob = null;
 let pollTimer = null;
 
 // Which server answers the page: the Flask app on a PC (default), or the
-// PHP version on a web host, whose index.html sets window.GS_SERVER = "php".
-const PHP_SERVER = window.GS_SERVER === "php";
+// PHP version on a web host, whose index.html has <html data-server="php">.
+const PHP_SERVER = document.documentElement.dataset.server === "php";
+const STOP_LABEL = "Stop and use best so far";
 
 /** Address for a server request, in the form the current server expects. */
 function url(action, id = "") {
@@ -190,7 +191,9 @@ function refreshCropChoiceHint() {
 }
 
 function buildFertSelect() {
-  for (const f of meta.fertilisers) $("fert").appendChild(el("option", { value: f.key }, f.name));
+  for (const f of meta.fertilisers) $("fill").appendChild(el("option", { value: f.key }, f.name));
+  $("fill").value = "H";
+  $("fill-on").addEventListener("change", () => { $("fill").disabled = !$("fill-on").checked; });
 }
 
 // ----------------------------------------------------- starting point modes
@@ -231,7 +234,6 @@ async function loadCode() {
     setShape(info.shape);
     $("plots").value = info.plots;
     for (const inp of document.querySelectorAll("[data-big]")) inp.value = info.big[inp.dataset.big] || 0;
-    $("fert").value = info.fert || "";
     $("level").value = info.level || "";
     const big = Object.entries(info.big).map(([k, n]) => `${n} ${k}`).join(", ") || "no trees or bushes";
     $("code-info").textContent = `Read OK: ${info.plots} plots, ${big}` +
@@ -266,7 +268,7 @@ function collect() {
     ranked: ranked.map((r) => r[1]),
     exclude: [...document.querySelectorAll("[data-never]")].filter((x) => x.checked).map((x) => x.dataset.never),
     include: [...document.querySelectorAll("[data-once]")].filter((x) => x.checked).map((x) => x.dataset.once),
-    fert: $("fert").value,
+    fill: $("fill-on").checked ? $("fill").value : "",
     level: $("level").value,
     time: $("time").value,
     crop_choice: $("crop-choice").value,
@@ -325,6 +327,8 @@ async function poll() {
   let job;
   try { job = await api(url("job", currentJob)); }
   catch (e) { finishPolling(); showError(e.message); return; }
+  if (job.state === "waiting") { showWaiting(job); return; }
+  $("stop").textContent = STOP_LABEL;
   const p = job.progress;
   $("progress-bar").style.width = `${Math.min(100, (100 * job.elapsed) / job.time_limit)}%`;
   $("progress-text").textContent = p
@@ -337,18 +341,31 @@ async function poll() {
   else if (job.state === "error") { finishPolling(); showError(job.error); }
 }
 
+/** Web version only: this solve is waiting its turn in line. */
+function showWaiting(job) {
+  const place = job.position === 1 ? "next" : `number ${job.position}`;
+  $("progress-bar").style.width = "0";
+  $("progress-text").textContent =
+    `The solver is busy. You're ${place} in line (about ${job.wait} s). ` +
+    "Your solve will start automatically; please keep this page open.";
+  $("stop").textContent = "Leave the line";
+}
+
 function finishPolling() {
   clearInterval(pollTimer);
   pollTimer = null;
   currentJob = null;
+  $("stop").textContent = STOP_LABEL;
   $("progress").hidden = true;
   $("go").disabled = false;
 }
 
 async function onStop() {
   if (!currentJob) return;
+  const leaving = $("stop").textContent !== STOP_LABEL;
   $("stop").disabled = true;
-  $("progress-text").textContent = "Stopping and keeping the best layout so far…";
+  $("progress-text").textContent = leaving ? "Leaving the line…"
+    : "Stopping and keeping the best layout so far…";
   await api(url("stop", currentJob), {}).catch(() => {});
 }
 
@@ -367,6 +384,9 @@ function renderResult(r, isCheck) {
     ? "Identical crops touching (they don't buff each other): " +
       r.touching.map(([a, b]) => `row ${a[0] + 1} col ${a[1] + 1} / row ${b[0] + 1} col ${b[1] + 1}`).join("; ")
     : "";
+  const fill = $("fill-msg");
+  fill.hidden = !r.fill;
+  fill.textContent = r.fill ? fillText(r.fill) : "";
   const missing = $("missing");
   missing.hidden = !(r.missing && r.missing.length);
   missing.textContent = missing.hidden ? ""
@@ -382,6 +402,14 @@ function renderResult(r, isCheck) {
   $("copy-msg").textContent = "";
   $("out-note").textContent = r.code ? (r.note ? `Note: ${r.note}` : "") : r.note;
   $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** e.g. "Needs 23 Harvest Boost for 100% Harvest Boost (marked H on the garden)." */
+function fillText(f) {
+  const goal = f.buff ? `100% ${f.buff}` : "every crop";
+  return f.count
+    ? `Needs ${f.count} ${f.name} for ${goal} (marked ${f.key} on the garden and included in the planner code).`
+    : `No ${f.name} needed: the crops already give ${goal}.`;
 }
 
 function rankingLabel(g, choice) {
@@ -416,7 +444,11 @@ function drawGarden(r) {
     }
     const name = [...meta.singles, ...meta.bigs].find((c) => c.key === cell.key)?.name || cell.key;
     const text = cell.size === 1 || cell.anchor ? cell.key : "";
-    g.appendChild(el("div", { class: cls.join(" "), title: `${name} (row ${r0 + i + 1}, col ${c0 + j + 1})` }, text));
+    const fert = meta.fertilisers.find((f) => f.key === cell.fert);
+    const tile = el("div", { class: cls.join(" "),
+      title: `${name}${fert ? ` with ${fert.name}` : ""} (row ${r0 + i + 1}, col ${c0 + j + 1})` }, text);
+    if (fert) tile.appendChild(el("span", { class: "fert" }, fert.key));
+    g.appendChild(tile);
   }));
 }
 
@@ -480,7 +512,10 @@ function applyServerTimeLimit() {
   field.max = meta.max_time;
   if (Number(field.value) > meta.max_time) field.value = meta.max_time;
   const note = $("time-cap");
-  if (note) note.textContent = `This server allows up to ${meta.max_time} seconds per solve.`;
+  if (note) {
+    note.textContent = `This server allows up to ${meta.max_time} seconds per solve.` +
+      (meta.usage_percent != null ? ` Today's capacity used: ${meta.usage_percent}%.` : "");
+  }
 }
 
 // ------------------------------------------------------------------- start

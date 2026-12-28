@@ -18,13 +18,20 @@ A job folder holds, as the solve goes on:
 
 Every reply is JSON on stdout. Bad input gives {"error": message}; the exit
 code is 0 for answers (including input errors) and 1 for crashes.
+
+If the environment variable GS_USAGE_FILE names a file, each run appends one
+line to it: the time, the command, and the CPU seconds the run used. api.php
+adds these up to keep the web version inside its daily CPU budget.
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import resource
 import sys
 import threading
+import time
 from pathlib import Path
 
 from errors import InputError
@@ -32,6 +39,24 @@ from options import options_from_dict
 from service import check, decode_summary, meta_dict, result_to_dict, solve
 
 STOP_POLL_SECONDS = 0.5
+
+
+def cpu_seconds_used() -> float:
+    """CPU time this process has used so far, all threads, user + system."""
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    return usage.ru_utime + usage.ru_stime
+
+
+def record_usage(command: str) -> None:
+    """Append this run's CPU time to the usage file, if PHP asked for one."""
+    path = os.environ.get("GS_USAGE_FILE")
+    if not path:
+        return
+    line = f"{int(time.time())} {command} {cpu_seconds_used():.2f}\n"
+    with open(path, "a", encoding="utf-8") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)  # several runs may finish at once
+        f.write(line)
+        fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def write_json_atomic(path: Path, data) -> None:
@@ -117,13 +142,17 @@ def main(argv) -> int:
             print(json.dumps({"error": "run needs an existing job folder."}))
             return 1
         close_inherited_handles()
-        run_job(Path(args[0]))
+        try:
+            run_job(Path(args[0]))
+        finally:
+            record_usage("solve")
         return 0
     try:
         reply = answer(command, args)
     except InputError as e:
         reply = {"error": str(e)}
     print(json.dumps(reply))
+    record_usage(command)
     return 0
 
 

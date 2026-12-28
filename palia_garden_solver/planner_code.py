@@ -6,13 +6,14 @@ Code format, as confirmed against real planner codes:
   token    = crop code, optional ".F" fertiliser, optional repeat count
              (count comes last: "P4" = four potatoes, "T.H2" = two tomatoes
              with Harvest Boost)
-  N        = another tile of the big crop that started earlier
+  N        = another tile of the big crop that started earlier; a tree or
+             bush's fertiliser goes on its own token only ("A.YN8")
   settings = e.g. "L25Fr0.Hn"; L<number> is the Gardening skill level
 """
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from crops import CODE_TO_KEY, CROPS, PLANNER_PART
 from errors import InputError
@@ -24,7 +25,8 @@ class Layout:
     grid: dict        # (r, c) -> crop key, for every tile that exists
     big: list         # [(key, [cells])]
     suffix: str = ""  # planner settings tail, e.g. "_L25Fr0.Hn"
-    fert: str = ""    # fertiliser letter applied to every crop ("" = none)
+    ferts: dict = field(default_factory=dict)  # (r, c) -> fertiliser letter;
+                      # a tree or bush's fertiliser is on its first (top-left) tile
 
 
 def decode(code):
@@ -33,32 +35,33 @@ def decode(code):
     if not m:
         raise InputError("Not a planner v0.5 code (it should start with 0.5_D-).")
     body, suffix = m[3], m[4] or ""
-    grid, fert_seen = {}, set()
+    grid, ferts = {}, {}
     for plot in body.split("-"):
         pm = re.match(r"(\d+)x(\d+)(.*)", plot)
         px, py, rest = int(pm[1]), int(pm[2]), pm[3]
-        tiles = []
+        tiles, tile_ferts = [], []
         # token = crop code, optional ".F" fertiliser, optional repeat count
         for key, fert, count in re.findall(r"([A-Z][a-z]?)(?:\.([A-Z]))?(\d*)", rest):
             n = int(count) if count else 1
             if key == PLANNER_PART:
                 tiles += [PLANNER_PART] * n
+                tile_ferts += [""] * n
                 continue
             if key not in CODE_TO_KEY:
                 raise InputError(f"Unknown crop code '{key}' in the planner code.")
             tiles += [CODE_TO_KEY[key]] * n
-            if fert:
-                fert_seen.add(fert)
+            tile_ferts += [fert] * n
         if len(tiles) != 9:
             raise InputError(f"Plot {px}x{py} has {len(tiles)} tiles, expected 9.")
         for i, k in enumerate(tiles):
             grid[(py + i // 3, px + i % 3)] = k
+            if tile_ferts[i]:
+                ferts[(py + i // 3, px + i % 3)] = tile_ferts[i]
     big = _resolve_big(grid)
     rows = max(r for r, _ in grid) // 3 + 1
     cols = max(c for _, c in grid) // 3 + 1
     cand = sorted({(r // 3, c // 3) for r, c in grid})
-    fert = fert_seen.pop() if len(fert_seen) == 1 else ""
-    return Garden(rows, cols, cand, True, len(cand)), Layout(grid, big, suffix, fert)
+    return Garden(rows, cols, cand, True, len(cand)), Layout(grid, big, suffix, ferts)
 
 
 def _resolve_big(grid):
@@ -85,15 +88,18 @@ def encode(layout):
     rmin = min(r for r, _ in layout.grid)
     cmin = min(c for _, c in layout.grid)
     plots = sorted({((r - rmin) // 3, (c - cmin) // 3) for r, c in layout.grid})
-    fert = f".{layout.fert}" if layout.fert else ""
     parts = []
     for pr, pc in plots:
         toks = []
         for i in range(9):
             t = (rmin + pr * 3 + i // 3, cmin + pc * 3 + i % 3)
             k = layout.grid[t]
-            toks.append(PLANNER_PART if CROPS[k].size > 1 and t not in first else k)
-        parts.append(f"{pc * 3}x{pr * 3}" + _run_length(toks, fert))
+            if CROPS[k].size > 1 and t not in first:
+                toks.append(PLANNER_PART)
+            else:
+                f = layout.ferts.get(t)
+                toks.append(CROPS[k].code + (f".{f}" if f else ""))
+        parts.append(f"{pc * 3}x{pr * 3}" + _run_length(toks))
     h = (max(r for r, _ in layout.grid) - rmin) + 1
     w = (max(c for _, c in layout.grid) - cmin) + 1
     code = f"0.5_D-{w}x{h}_CR-" + "-".join(parts) + layout.suffix
@@ -103,18 +109,15 @@ def encode(layout):
     return code, note
 
 
-def _run_length(toks, fert):
+def _run_length(toks):
+    """Tokens (code plus any ".F") joined, repeats shortened to a count."""
     out, i = "", 0
     while i < len(toks):
         j = i
         while j + 1 < len(toks) and toks[j + 1] == toks[i]:
             j += 1
         n = j - i + 1
-        count = str(n) if n > 1 else ""
-        if toks[i] == PLANNER_PART:
-            out += PLANNER_PART + count
-        else:
-            out += CROPS[toks[i]].code + fert + count
+        out += toks[i] + (str(n) if n > 1 else "")
         i = j + 1
     return out
 

@@ -14,13 +14,16 @@
 </header>
 
 <main>
+  <section id="topnotice">
+    {% include 'topnotice.html' ignore missing %}
   <!-- WEB_NOTICE: deploy.py puts web_php/web_notice.html here on the web version -->
+  </section>
   <form id="form" autocomplete="off">
 
     <section>
       <h2>1. Starting point</h2>
       <label class="choice"><input type="radio" name="start" value="new" checked> Design a new garden</label>
-      <label class="choice"><input type="radio" name="start" value="code"> Start from a Garden Planner code</label>
+      <label class="choice"><input type="radio" name="start" value="code"> Start from an existing Garden Planner code</label>
       <div id="code-box" hidden>
         <textarea id="code" rows="3" placeholder="Paste a code that starts with 0.5_D-"></textarea>
         <div class="row">

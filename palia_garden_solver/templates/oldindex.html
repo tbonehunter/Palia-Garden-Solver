@@ -1,0 +1,129 @@
+<!-- index.html - Palia Garden Solver page -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palia Garden Solver {{ version }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>Palia Garden Solver <span class="version">v{{ version }}</span></h1>
+  <button id="quit" class="secondary" type="button">Quit</button>
+</header>
+
+<main>
+  <!-- WEB_NOTICE: deploy.py puts web_php/web_notice.html here on the web version -->
+  <form id="form" autocomplete="off">
+
+    <section>
+      <h2>1. Starting point</h2>
+      <label class="choice"><input type="radio" name="start" value="new" checked> Design a new garden</label>
+      <label class="choice"><input type="radio" name="start" value="code"> Start from a Garden Planner code</label>
+      <div id="code-box" hidden>
+        <textarea id="code" rows="3" placeholder="Paste a code that starts with 0.5_D-"></textarea>
+        <div class="row">
+          <label class="choice"><input type="radio" name="codemode" value="check" checked> Just check it for gaps</label>
+          <label class="choice"><input type="radio" name="codemode" value="keep"> Rebuild, keeping trees and bushes where they are</label>
+          <label class="choice"><input type="radio" name="codemode" value="move"> Rebuild, with trees and bushes free to move</label>
+        </div>
+        <p id="code-info" class="hint"></p>
+      </div>
+    </section>
+
+    <section id="shape-section">
+      <h2>2. Garden shape</h2>
+      <label>Number of 3x3 soil plots <input type="number" id="plots" min="1" max="25" value="9"></label>
+      <label class="choice"><input type="checkbox" id="auto-shape"> Let the solver choose how the plots join (slower)</label>
+      <div id="shape-editor">
+        <p class="hint">Click squares to place your plots: each square is one 3x3 plot.</p>
+        <div id="plot-grid"></div>
+        <p id="shape-count" class="hint"></p>
+      </div>
+    </section>
+
+    <section id="big-section">
+      <h2>3. Trees and bushes</h2>
+      <table id="big-table"><thead><tr><th>Code</th><th>Crop</th><th>Size</th><th>Buff it gives</th><th>How many</th></tr></thead><tbody></tbody></table>
+      <label class="choice"><input type="checkbox" id="cross-joins" checked> Allow trees and bushes across the joins between plots</label>
+    </section>
+
+    <section>
+      <h2>4. Buffs</h2>
+      <p class="hint"><b>Required</b> buffs are given to every crop, or no layout is made (up to 2).
+        <b>Ranked</b> buffs are then maximised in priority order (1 first). Leave out any you cover with fertilizer.</p>
+      <table id="buff-table"><thead><tr><th>Buff</th><th>Required</th><th>Rank</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="crop-section">
+      <h2>5. Single-tile crops</h2>
+      <table id="crop-table"><thead><tr><th>Code</th><th>Crop</th><th>Buff it gives</th><th>Never use</th><th>Use at least once</th></tr></thead><tbody></tbody></table>
+      <label>When crops give the same buff, favor <select id="crop-choice"></select></label>
+      <p id="crop-choice-hint" class="hint"></p>
+    </section>
+
+    <section id="output-section">
+      <h2>6. Planner code settings</h2>
+      <label>Fertilizer on every crop <select id="fert"><option value="">None</option></select></label>
+      <label>Gardening skill level <input type="number" id="level" min="1" max="100" placeholder="optional"></label>
+      <label>Time limit (seconds) <input type="number" id="time" min="10" max="3600" value="120"></label>
+      <p class="hint">More time can find a better layout; most gardens finish well before the limit.
+        The extra time helps the hardest requests, such as letting the solver choose the shape with trees.</p>
+      <p id="time-cap" class="hint"></p>
+    </section>
+
+    <div class="actions">
+      <button id="go" type="submit">Design garden</button>
+      <span id="form-error" class="error" role="alert"></span>
+    </div>
+  </form>
+
+  <section id="progress" hidden>
+    <h2>Working…</h2>
+    <p id="progress-text">Starting…</p>
+    <div class="bar"><div id="progress-bar"></div></div>
+    <button id="stop" type="button" class="secondary">Stop and use best so far</button>
+  </section>
+
+  <section id="result" hidden>
+    <h2 id="result-title">Result</h2>
+    <div class="result-layout">
+      <div id="garden"></div>
+      <div>
+        <h3>Crops</h3>
+        <table id="legend"><tbody></tbody></table>
+      </div>
+    </div>
+    <h3>Buff coverage</h3>
+    <div id="coverage"></div>
+    <div id="touching" class="warning" hidden></div>
+    <div id="missing" class="warning" hidden></div>
+    <div id="ranking-box">
+      <h3>Ranking results</h3>
+      <ul id="ranking"></ul>
+    </div>
+    <h3>Planner code</h3>
+    <textarea id="out-code" rows="3" readonly></textarea>
+    <div class="row">
+      <button id="copy" type="button">Copy planner code</button>
+      <span id="copy-msg" class="hint"></span>
+    </div>
+    <p id="out-note" class="hint"></p>
+    <ol class="steps">
+      <li>Click <b>Copy planner code</b>.</li>
+      <li>Open the <a href="https://palia-garden-planner.vercel.app/" target="_blank" rel="noopener">Palia Garden Planner</a>.</li>
+      <li>Click <b>Load</b>, then <b>From Clipboard</b>, then <b>Paste Code</b>.
+        If the planner's <b>Paste Code</b> button does nothing, click in its code box and press <b>Ctrl+V</b> instead.</li>
+    </ol>
+    <p class="hint">Tip: in the planner, swapping a crop for another with the same buff keeps every buff,
+      as long as the new crop doesn't end up touching another of its own kind.</p>
+  </section>
+</main>
+
+{% include 'notice.html' ignore missing %}
+
+<div id="goodbye" hidden><p>The Garden Solver has stopped. You can close this tab.</p></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

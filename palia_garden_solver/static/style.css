@@ -116,3 +116,34 @@ td.center, th.center { text-align: center; }
 .cov.dim { opacity: .55; }
 details { margin: 2px 0 8px 130px; font-size: 13px; }
 #goodbye { text-align: center; padding: 80px 20px; font-size: 18px; }
+
+/* player-editable notices: templates/notice.html and web_php/web_notice.html */
+.notice {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 4px 24px 32px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.notice p { margin: 8px 0; }
+.notice a, .download-box a { color: var(--accent-dark); }
+.download-box {
+  background: #eef5ea;
+  border: 1px solid #b9d3ae;
+  border-radius: 8px;
+  padding: 10px 18px;
+  margin-bottom: 14px;
+}
+.download-box p { margin: 6px 0; }
+a.button {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 14px;
+  margin-right: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+a.button:hover { background: var(--accent-dark); color: #fff; }
+

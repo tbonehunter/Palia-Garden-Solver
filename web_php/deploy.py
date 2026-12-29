@@ -68,8 +68,10 @@ def build_index(version: str) -> str:
                   lambda m: read_optional(PKG / "templates" / m.group(1)), html)
     html = re.sub(r"<!-- WEB_NOTICE:[^>]*-->",
                   lambda _: read_optional(REPO / "web_php" / "web_notice.html"), html)
-    html = html.replace("{{ url_for('static', filename='style.css') }}", "style.css")
-    html = html.replace("{{ url_for('static', filename='app.js') }}", "app.js")
+    # The version on the links makes browsers fetch the new files after an
+    # update instead of mixing a cached old app.js with the new page.
+    html = html.replace("{{ url_for('static', filename='style.css') }}", f"style.css?v={version}")
+    html = html.replace("{{ url_for('static', filename='app.js') }}", f"app.js?v={version}")
     # No Quit button on a web server: there's nothing on the player's PC to stop.
     html = re.sub(r'\s*<button id="quit"[^>]*>Quit</button>', "", html)
     # Tell app.js it talks to api.php. An attribute rather than an inline

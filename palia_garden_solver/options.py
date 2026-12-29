@@ -82,7 +82,8 @@ def big_counts_text(text):
     for item in text.replace(" ", ",").split(","):
         if item.strip():
             k, _, n = item.partition("=")
-            counts[crop_key(k, BIG_KEYS)] = int(n or 1)
+            key = crop_key(k, BIG_KEYS)
+            counts[key] = _number(n or 1, CROPS[key].name, 0, 25)
     return counts
 
 
@@ -93,7 +94,7 @@ def _number(value, label, low, high, allow_blank=False):
         raise InputError(f"Enter a number for {label}.")
     try:
         n = int(float(value))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise InputError(f"{label} must be a number.") from None
     if not low <= n <= high:
         raise InputError(f"{label} must be from {low} to {high}.")

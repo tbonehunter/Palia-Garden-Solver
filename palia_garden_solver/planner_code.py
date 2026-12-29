@@ -38,10 +38,15 @@ def decode(code):
     grid, ferts = {}, {}
     for plot in body.split("-"):
         pm = re.match(r"(\d+)x(\d+)(.*)", plot)
+        if not pm:
+            raise InputError("The planner code looks cut off or damaged. Copy it again.")
         px, py, rest = int(pm[1]), int(pm[2]), pm[3]
         tiles, tile_ferts = [], []
         # token = crop code, optional ".F" fertiliser, optional repeat count
         for key, fert, count in re.findall(r"([A-Z][a-z]?)(?:\.([A-Z]))?(\d*)", rest):
+            # Checked before building the lists, so a huge count can't use up memory.
+            if len(count) > 1 or len(tiles) + int(count or 1) > 9:
+                raise InputError(f"Plot {px}x{py} has more than 9 tiles.")
             n = int(count) if count else 1
             if key == PLANNER_PART:
                 tiles += [PLANNER_PART] * n
@@ -72,10 +77,14 @@ def _resolve_big(grid):
         if k in CROPS and CROPS[k].size > 1 and (r, c) not in done:
             s = CROPS[k].size
             cells = [(r + i, c + j) for i in range(s) for j in range(s)]
+            if any(grid.get(t) != PLANNER_PART for t in cells[1:]):
+                raise InputError(f"The {CROPS[k].name} in the planner code is incomplete.")
             for t in cells:
                 grid[t] = k
                 done.add(t)
             big.append((k, cells))
+    if PLANNER_PART in grid.values():
+        raise InputError("The planner code has an 'N' tile with no tree or bush.")
     return big
 
 

@@ -390,7 +390,7 @@ def options_from_flags(argv):
     p.add_argument("--include", default="", help="crops to use at least once, e.g. Cr,Co")
     p.add_argument("--crops", default="gold", choices=list(CROP_CHOICES),
                    help="how to choose between crops with the same buff (default gold)")
-    p.add_argument("--fill", default="", type=lambda t: crop_key(t, list(FERTILISERS)),
+    p.add_argument("--fill", default="",
                    help="fertiliser letter to place wherever needed for 100%% coverage, e.g. H")
     p.add_argument("--level", type=int, help="gardening skill level for the planner code")
     p.add_argument("--time", type=float, default=DEFAULT_TIME,
@@ -399,14 +399,19 @@ def options_from_flags(argv):
     a = p.parse_args(argv)
     required = buff_list(a.require, 2)
     shape_garden = garden_from_shape(a.shape) if a.shape else None
+    include, exclude = crop_list(a.include, SINGLE_KEYS), crop_list(a.exclude, SINGLE_KEYS)
+    clash = set(include) & set(exclude)
+    if clash:
+        raise InputError(f"{', '.join(sorted(clash))} can't be both excluded and included.")
     return Options(
         code=a.code or "", shape=a.shape or "",
         plots=a.plots or (shape_garden.n_plots if shape_garden else 0), span=a.span,
         big=big_counts_text(a.big) if a.big else None, keep_big=a.keep_big,
         cross_joins=not a.no_cross_joins, required=required,
         ranked=buff_list(a.rank, exclude=required),
-        exclude=crop_list(a.exclude, SINGLE_KEYS), include=crop_list(a.include, SINGLE_KEYS),
-        fill=a.fill, level=a.level, time=a.time, check=a.check, crop_choice=a.crops)
+        exclude=exclude, include=include,
+        fill=crop_key(a.fill, list(FERTILISERS)) if a.fill else "",
+        level=a.level, time=a.time, check=a.check, crop_choice=a.crops)
 
 
 

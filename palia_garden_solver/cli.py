@@ -12,7 +12,7 @@ import threading
 from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
                    FERT_BUFF, FERTILISERS, SINGLE_KEYS)
 from errors import InputError
-from geometry import garden_from_shape
+from geometry import MAX_PLOTS, garden_from_shape
 from options import (DEFAULT_TIME, Options, big_counts_text, buff_list, crop_choice_text,
                      crop_key, crop_list)
 from planner_code import decode, level_in
@@ -211,7 +211,7 @@ def ask_code(o):
 
 def ask_shape(o):
     print_heading("Garden shape")
-    o.plots = ask("How many 3x3 soil plots do you have", whole_number(1, 25))
+    o.plots = ask("How many 3x3 soil plots do you have", whole_number(1, MAX_PLOTS))
     print("\nDraw the layout with one character per plot: '#' = plot, '.' = empty,")
     print("'/' = start the next row. Examples:")
     print("  ###/###/###   a 3x3 square of 9 plots")

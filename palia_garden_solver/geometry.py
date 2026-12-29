@@ -10,6 +10,13 @@ from dataclasses import dataclass
 
 from errors import InputError
 
+MAX_PLOTS = 9  # the most the game allows
+
+
+def check_plot_count(n):
+    if not 1 <= n <= MAX_PLOTS:
+        raise InputError(f"A garden has from 1 to {MAX_PLOTS} plots, not {n}.")
+
 
 @dataclass
 class Garden:
@@ -49,11 +56,13 @@ def garden_from_shape(shape):
     cand = [(r, c) for r, ln in enumerate(lines) for c, ch in enumerate(ln) if ch == "#"]
     if not cand:
         raise InputError("The layout has no plots ('#').")
+    check_plot_count(len(cand))
     return Garden(len(lines), cols, cand, True, len(cand))
 
 
 def garden_for_plot_count(n, span=None):
     """Free arrangement of n plots inside a span x span area of plot spots."""
+    check_plot_count(n)
     span = span or min(n, 5)
     cand = [(r, c) for r in range(span) for c in range(span)]
     return Garden(span, span, cand, False, n)

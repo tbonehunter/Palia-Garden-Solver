@@ -4,7 +4,8 @@
 // server too; the checks here are only to give quicker feedback.
 "use strict";
 
-const GRID_SIZE = 6;        // plot editor is GRID_SIZE x GRID_SIZE plots
+const GRID_SIZE = 9;        // plot editor is GRID_SIZE x GRID_SIZE plots
+const MAX_PLOTS = 9;        // the most the game allows
 const POLL_MS = 800;
 const $ = (id) => document.getElementById(id);
 
@@ -66,7 +67,8 @@ function buildPlotGrid() {
       b.addEventListener("click", () => {
         if (shapeLocked) return;
         const k = b.dataset.key;
-        plotsOn.has(k) ? plotsOn.delete(k) : plotsOn.add(k);
+        if (plotsOn.has(k)) plotsOn.delete(k);
+        else if (plotsOn.size < MAX_PLOTS) plotsOn.add(k);
         refreshPlotGrid();
       });
       grid.appendChild(b);

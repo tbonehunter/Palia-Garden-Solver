@@ -17,7 +17,10 @@ from dataclasses import dataclass, field
 
 from crops import CODE_TO_KEY, CROPS, PLANNER_PART
 from errors import InputError
-from geometry import Garden
+from geometry import Garden, check_plot_count
+
+# Tiles each way: room for 9 plots in a line with one empty tile between each.
+MAX_SIDE = 35
 
 
 @dataclass
@@ -36,10 +39,16 @@ def decode(code):
         raise InputError("Not a planner v0.5 code (it should start with 0.5_D-).")
     body, suffix = m[3], m[4] or ""
     grid, ferts = {}, {}
-    for plot in body.split("-"):
+    plots = body.split("-")
+    check_plot_count(len(plots))
+    for plot in plots:
         pm = re.match(r"(\d+)x(\d+)(.*)", plot)
         if not pm:
             raise InputError("The planner code looks cut off or damaged. Copy it again.")
+        # Length is checked first, as int() itself fails on thousands of digits.
+        if any(len(v) > 2 or int(v) > MAX_SIDE - 3 for v in (pm[1], pm[2])):
+            raise InputError("The planner code places a plot outside the "
+                             f"{MAX_SIDE}x{MAX_SIDE} tile garden area.")
         px, py, rest = int(pm[1]), int(pm[2]), pm[3]
         tiles, tile_ferts = [], []
         # token = crop code, optional ".F" fertiliser, optional repeat count

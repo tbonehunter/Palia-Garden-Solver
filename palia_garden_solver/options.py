@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from crops import BIG_KEYS, BUFFS, CROP_CHOICES, CROPS, FERTILISERS, SINGLE_KEYS
 from errors import InputError
-from geometry import garden_from_shape
+from geometry import MAX_PLOTS, garden_from_shape
 
 # Solver seconds by default. Most gardens finish well before this; the extra
 # time helps the hardest requests (free layouts with trees) and slower PCs.
@@ -112,7 +112,7 @@ def options_from_dict(d):
             raise InputError("Paste a planner code first.")
         o.check, o.keep_big = mode == "check", mode == "keep"
     else:
-        o.plots = _number(d.get("plots"), "the number of plots", 1, 25)
+        o.plots = _number(d.get("plots"), "the number of plots", 1, MAX_PLOTS)
         o.shape = "" if d.get("auto_shape") else (d.get("shape") or "").strip()
         if not d.get("auto_shape") and not o.shape:
             raise InputError("Click the plot grid to draw your garden, or let the "

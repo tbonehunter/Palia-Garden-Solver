@@ -2,4 +2,4 @@
 """Read by web_server.py (page title and header) and, later, by the build
 script, so there's exactly one place to update on a release."""
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"

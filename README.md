@@ -79,7 +79,7 @@ default) to protect the hosting account; see
     PaliaGardenSolver.spec  PyInstaller settings
     Docs/                   player guide, build guide, web server setup
     web_php/                api.php and deploy.py for the web server version
-      web_notice.html       editable text shown at the top of the web version only
+      web_notice.html       editable text shown near the bottom of the web version only
     assets/                 icon.ico goes here
     palia_garden_solver/
       main.py           entry point: browser page, --ask, or flags

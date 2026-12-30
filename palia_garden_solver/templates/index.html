@@ -16,7 +16,6 @@
 <main>
   <section id="topnotice">
     {% include 'topnotice.html' ignore missing %}
-  <!-- WEB_NOTICE: deploy.py puts web_php/web_notice.html here on the web version -->
   </section>
   <form id="form" autocomplete="off">
 
@@ -130,6 +129,7 @@
   </section>
 </main>
 
+<!-- WEB_NOTICE: deploy.py puts web_php/web_notice.html here on the web version -->
 {% include 'notice.html' ignore missing %}
 
 <div id="goodbye" hidden><p>The Garden Solver has stopped. You can close this tab.</p></div>

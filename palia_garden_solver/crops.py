@@ -10,11 +10,11 @@ if the Palia Garden Planner changes its codes; nothing else should need to.
   preserves      gold per tile per day, sold as preserves, net of seed cost
                  (crops that can't be preserved use their raw value)
 
-The two values are base quality with no Harvest Boost, from the Palia wiki's
-crop prices and growth times (the same data as the Crop profit sheet). They
-only break ties between layouts with the same buffs; players fine-tune
-crops in the planner. Trees and bushes have no values: the player chooses
-how many of those to plant.
+The two values follow the Palia Garden Planner's defaults: star quality, seeds
+replanted from part of the harvest, no Harvest Boost. They only break ties
+between layouts with the same buffs; players fine-tune crops in the planner.
+Trees and bushes have no values: the player chooses how many of those to
+plant.
 """
 from __future__ import annotations
 
@@ -33,16 +33,16 @@ class Crop:
 
 
 CROPS = {
-    "T":  Crop("Tomato",             "water",   1, "T",  True, 10.4, 19.2),
-    "P":  Crop("Potato",             "water",   1, "P",  True, 10.0, 19.2),
-    "Cb": Crop("Napa Cabbage",       "water",   1, "Cb", True, 10.0, 16.7),
-    "Bk": Crop("Bok Choy",           "weed",    1, "Bk", True, 10.0, 20.0),
-    "C":  Crop("Carrot",             "weed",    1, "C",  True, 10.3, 17.7),
-    "O":  Crop("Onion",              "weed",    1, "O",  True, 10.0, 17.5),
-    "R":  Crop("Rice",               "harvest", 1, "R",  True, 10.3, 10.3),
-    "W":  Crop("Wheat",              "harvest", 1, "W",  True, 10.2, 10.2),
-    "Cr": Crop("Corn",               "harvest", 1, "Cr", True, 10.0, 18.0),
-    "Co": Crop("Cotton",             "quality", 1, "Co", True, 10.0, 11.2),
+    "T":  Crop("Tomato",             "water",   1, "T",  True, 22.1, 33.1),
+    "P":  Crop("Potato",             "water",   1, "P",  True, 23.4, 35.7),
+    "Cb": Crop("Napa Cabbage",       "water",   1, "Cb", True, 18.3, 27.5),
+    "Bk": Crop("Bok Choy",           "weed",    1, "Bk", True, 26.2, 39.1),
+    "C":  Crop("Carrot",             "weed",    1, "C",  True, 19.8, 29.8),
+    "O":  Crop("Onion",              "weed",    1, "O",  True, 19.7, 29.3),
+    "R":  Crop("Rice",               "harvest", 1, "R",  True, 23.3, 23.3),
+    "W":  Crop("Wheat",              "harvest", 1, "W",  True, 21.4, 21.4),
+    "Cr": Crop("Corn",               "harvest", 1, "Cr", True, 21.0, 31.5),
+    "Co": Crop("Cotton",             "quality", 1, "Co", True, 22.3, 22.3),
     "A":  Crop("Apple Tree",         "harvest", 3, "A",  True),
     "B":  Crop("Blueberry Bush",     "harvest", 2, "B",  True),
     "Bt": Crop("Batterfly Beans",    "harvest", 2, "Bt", True),

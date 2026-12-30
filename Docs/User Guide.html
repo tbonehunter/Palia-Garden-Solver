@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using the Garden Solver tool</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 2rem 1.25rem;
+  }
+  h1, h2 { line-height: 1.25; }
+  h2 { margin-top: 2rem; border-bottom: 1px solid #8886; padding-bottom: 0.25rem; }
+  li { margin: 0.35rem 0; }
+  .note { margin: 1rem 0; padding: 0.1rem 1rem; border-left: 4px solid #8888; }
+</style>
+</head>
+<body>
+<h1>Using the Garden Solver tool</h1>
+
+<p><strong>Starting point:</strong> Click "Design a new garden" or "Start from an existing Garden Planner code".</p>
+
+<h2>Start from an existing Garden Planner code</h2>
+
+<p>When you click this option, a text box will appear. Paste a Garden Planner code into this box, and select one of the 3 options:</p>
+<ul>
+  <li><strong>Just check it for gaps</strong> (just gives you an analysis of your garden.)</li>
+  <li><strong>Rebuild, keeping trees and bushes where they are</strong> (optimizes your garden while keeping multi-tile crops in their current location.)</li>
+  <li><strong>Rebuild, with trees and bushes free to move</strong> (optimizes your garden with the optimal locations of multi-tile crops.)</li>
+</ul>
+
+<h2>Design a new garden</h2>
+
+<p>Your next step is the desired garden shape: enter how many 3x3 plots you have and click the grid to match how they join, or let the solver choose. If it chooses, it keeps the garden compact; it may still split it into pieces when that helps the buffs, but the pieces stay close together. Each 3x3 plot consumes 1 tile on the grid. The grid allows placement of 9 plots in a line but does not allow space between a single-line placement - if you've got your plots separated, you can put the isolated plots anywhere on the 9x9 grid that doesn't touch another plot.</p>
+
+<p>Once your garden shape is selected, proceed to your desired/required garden crops.</p>
+<ul>
+  <li><strong>Trees and bushes:</strong> how many of each you want (bearing in mind if you select more than the garden layout allows, it won't work.)</li>
+  <li><strong>Buffs:</strong> Required buffs (up to two, usually Water Retain and Weed Block) are given to every crop. Ranked buffs are then maximized in the order you number them. Leave out any buff you'll cover with fertilizer on every tile; keep a buff ranked if you'll fertilize only the gaps (see step 6), since every tile the crops cover saves one fertilizer.</li>
+  <li><strong>Crops:</strong> tick any you never want, or want at least one of. Then choose what to favor when several crops give the same buff:
+    <ul>
+      <li><strong>Gold:</strong> crops that sell best raw.</li>
+      <li><strong>Preserves:</strong> crops worth the most as preserves.</li>
+      <li><strong>Cooking:</strong> at least one of every crop, with onion, potato, rice, wheat, tomato and carrot kept as even as the buffs allow. If the garden is too small for every crop, the result says which didn't fit.</li>
+    </ul>
+  </li>
+</ul>
+
+<p><strong>Planner code settings:</strong> If you want to know which tiles will need fertilizer to achieve 100% coverage of a particular buff, tick how fertilizer needed… and choose a fertilizer to have it placed on every crop that doesn't already get its buff from a neighbor, for 100% coverage. For example, Harvest Boost goes only on crops without Harvest Boost buff, and a tree or bush needs one. Speedy Gro matches no crop buff, so it goes on every crop.</p>
+
+<div class="note">
+  <p><strong>NOTE:</strong> Palia allows only one fertilizer per crop. If you have 100% buff for Water and Weed, and 94% buff for Harvest Boost, you could put Quality Boost fertilizer on all tiles that don't have that, and Harvest Boost fertilizer on all tiles that don't have that. This tool allows ONLY ONE fertilizer to be selected to show 100% buff coverage. If you choose to use multiple fertilizer types, you can place those in the Garden Planner tool.</p>
+</div>
+
+<p><strong>Set your Gardening level</strong> (this allows Garden Planner to tell you the proportion of starred to regular crop production you'll get - level 25 and above will result in almost 100% starred produce.)</p>
+
+<p><strong>Set the time limit</strong> (how long you want Garden Solver to work.) The web-hosted version is restricted to 15 seconds to avoid overburdening the shared webserver. If you're installing this on your computer using the download, the default of 120 seconds is plenty; most gardens finish well before that time. Most gardens finish well before 30 seconds, and the rest of the time is spent combing through multiple iterations of increasingly futile layout options.</p>
+
+<p><strong>Click Design garden.</strong> The progress panel shows which step it's on and the best score so far. You can click <strong>Stop and use best so far</strong> at any time to keep the best layout found.</p>
+
+<h2>Reading the results</h2>
+
+<ul>
+  <li><strong>The garden:</strong> each tile shows its crop code, colored by the buff it gives. Trees and bushes are outlined. A gap between squares marks the join between two plots.</li>
+  <li><strong>Fertilizer:</strong> if you asked for it, a small letter in a tile's corner marks where it goes, and a line such as "Needs 9 Harvest Boost for 100% Harvest Boost" tells you how much to make. It's written into the Garden Planner code output, so will show up when you load the code.</li>
+  <li><strong>Crops:</strong> how many of each crop the layout uses.</li>
+  <li><strong>Buff coverage:</strong> for each buff, how many tiles receive it, for example "68/81 tiles". Under a buff you asked for, a line such as "5 crops without Weed Block (13 tiles)" lists what misses out. The two numbers differ because a tree is one crop but nine tiles.</li>
+  <li><strong>Identical crops touching:</strong> only shown when checking a code. Two of the same crop side by side don't buff each other.</li>
+  <li><strong>No room for:</strong> only with the Cooking choice, when the garden is too small to fit every crop alongside the buffs.</li>
+  <li><strong>Ranking results:</strong> one line per step, in priority order, each marked best possible (the solver proved nothing better exists) or best found (the best it found in the time allowed; more time might do better).</li>
+</ul>
+
+<h2>Loading the result into the Garden Planner</h2>
+
+<ol>
+  <li>Click <strong>Copy planner code</strong>.</li>
+  <li>Open the Palia Garden Planner.</li>
+  <li>Click <strong>Load</strong>, then <strong>From Clipboard</strong>, then <strong>Paste Code</strong>. If the planner's Paste Code button does nothing, click in its code box and press Ctrl+V.</li>
+  <li>Swap crops for others with the same buff to suit your cooking or profit, as long as no crop ends up touching another of its own kind.</li>
+</ol>
+</body>
+</html>

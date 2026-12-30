@@ -25,6 +25,10 @@ config.local.php
 *.swp
 *.swo
 
+# Personal files kept on this computer only
+Docs/install and run python.txt
+Palia-Garden-Solver-main.code-workspace
+
 # OS
 .DS_Store
 Thumbs.db

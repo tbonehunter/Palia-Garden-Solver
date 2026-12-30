@@ -34,7 +34,7 @@ APP_NAME = "Palia Garden Solver"
 EXE_NAME = "PaliaGardenSolver"
 
 # Files from Docs/ copied next to the .exe in the zip.
-BUNDLED_DOCS = ["README.md", "Windows_build.md"]
+BUNDLED_DOCS = ["README.md", "UserGuide.html"]
 
 
 def platform_tag() -> str:

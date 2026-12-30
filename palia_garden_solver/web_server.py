@@ -6,7 +6,8 @@ network and each player's own computer does the solving.
 
 Routes:
   GET  /                  the page
-  GET  /api/meta          crops, buffs and fertilisers for building the form
+  GET  /api/meta          crops, buffs and fertilisers for building the form,
+                          and whether the page may check for a new release
   POST /api/decode        read a planner code: shape, trees/bushes, settings
   POST /api/check         report on a planner code's layout
   POST /api/solve         start a solve in the background -> {"job": id}
@@ -37,6 +38,15 @@ DEFAULT_PORT = 5318  # the updater uses 5317
 
 # Finished jobs are forgotten after this long, so memory stays small.
 JOB_KEEP_SECONDS = 3600
+
+
+# Set this environment variable (to anything but "" or "0") to switch off the
+# page's check for a newer release; the page then hides its footer checkbox.
+NO_UPDATE_CHECK_ENV = "PALIA_NO_UPDATE_CHECK"
+
+
+def update_check_disabled() -> bool:
+    return os.environ.get(NO_UPDATE_CHECK_ENV, "") not in ("", "0")
 
 
 def _bundle_dir() -> Path:
@@ -116,7 +126,7 @@ def create_app() -> Flask:
 
     @app.route("/api/meta")
     def api_meta():
-        return jsonify(meta_dict())
+        return jsonify(dict(meta_dict(), update_check=not update_check_disabled()))
 
     @app.route("/api/decode", methods=["POST"])
     def api_decode():

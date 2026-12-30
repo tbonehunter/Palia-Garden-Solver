@@ -504,7 +504,87 @@ async function onQuit() {
   await api(url("quit"), {}).catch(() => {});
   document.querySelector("header").hidden = true;
   document.querySelector("main").hidden = true;
+  $("update-footer").hidden = true;
   $("goodbye").hidden = false;
+}
+
+// ---------------------------------------------------------- update check
+// PC version only: ask GitHub for the newest release and show a banner if it
+// is newer than this one. Every failure (offline, rate limit, odd reply) is
+// ignored, so the check can never get in the way of the solver.
+const RELEASES_API = "https://api.github.com/repos/tbonehunter/Palia-Garden-Solver/releases/latest";
+const RELEASES_URL_START = "https://github.com/tbonehunter/Palia-Garden-Solver/";
+const UPDATE_CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
+const UPDATE_TIMEOUT_MS = 8000;
+const OPT_OUT_KEY = "paliaNoUpdateCheck";   // "1" when the footer box is ticked
+const LAST_CHECK_KEY = "paliaLastUpdateCheck";  // {time, tag, url}
+const DISMISSED_KEY = "paliaDismissedUpdate";   // tag of the release dismissed
+
+function store(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+  } catch { /* storage blocked: behave as if nothing is saved */ }
+  return null;
+}
+
+/** "v0.3.10" -> [0, 3, 10]; null if it isn't a dotted number. */
+function parseVersion(tag) {
+  const parts = String(tag).trim().replace(/^v/i, "").split(".").map(Number);
+  return parts.length && parts.every(Number.isInteger) ? parts : null;
+}
+
+function isNewer(tag, current) {
+  const a = parseVersion(tag), b = parseVersion(current);
+  if (!a || !b) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] || 0) - (b[i] || 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
+async function latestRelease() {
+  try {
+    const saved = JSON.parse(store(LAST_CHECK_KEY) || "null");
+    if (saved && Date.now() - saved.time < UPDATE_CHECK_EVERY_MS) return saved;
+  } catch { /* unreadable: fetch afresh */ }
+  const res = await fetch(RELEASES_API, {
+    headers: { Accept: "application/vnd.github+json" },
+    signal: AbortSignal.timeout(UPDATE_TIMEOUT_MS),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const latest = { time: Date.now(), tag: data.tag_name, url: data.html_url };
+  store(LAST_CHECK_KEY, JSON.stringify(latest));
+  return latest;
+}
+
+async function checkForUpdates() {
+  if (store(OPT_OUT_KEY) === "1") return;
+  const latest = await latestRelease();
+  if (!latest || !isNewer(latest.tag, meta.version)) return;
+  if (store(DISMISSED_KEY) === latest.tag) return;
+  if (!String(latest.url).startsWith(RELEASES_URL_START)) return;
+  $("update-text").textContent = `Version ${String(latest.tag).replace(/^v/i, "")} is available ` +
+    `(you have ${meta.version}).`;
+  $("update-link").href = latest.url;
+  $("update-dismiss").onclick = () => { store(DISMISSED_KEY, latest.tag); $("update-banner").hidden = true; };
+  $("update-banner").hidden = false;
+}
+
+function setUpUpdateCheck() {
+  // The web version is always current, and PALIA_NO_UPDATE_CHECK switches it off.
+  if (PHP_SERVER || meta.update_check === false) return;
+  const box = $("no-update-check");
+  box.checked = store(OPT_OUT_KEY) === "1";
+  box.addEventListener("change", () => {
+    store(OPT_OUT_KEY, box.checked ? "1" : null);
+    if (box.checked) $("update-banner").hidden = true;
+    else checkForUpdates().catch(() => {});
+  });
+  $("update-footer").hidden = false;
+  checkForUpdates().catch(() => {});
 }
 
 /** A web host may cap solve time; show the cap and keep the field inside it. */
@@ -540,6 +620,7 @@ async function init() {
   $("copy").addEventListener("click", onCopy);
   if ($("quit")) $("quit").addEventListener("click", onQuit);
   refreshMode();
+  setUpUpdateCheck();
 }
 
 init().catch((e) => showError(`Couldn't load the page: ${e.message}`));

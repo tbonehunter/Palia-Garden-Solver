@@ -49,3 +49,9 @@ Once your garden shape is selected, proceed to your desired/required garden crop
 2. Open the Palia Garden Planner.
 3. Click **Load**, then **From Clipboard**, then **Paste Code**. If the planner's Paste Code button does nothing, click in its code box and press Ctrl+V.
 4. Swap crops for others with the same buff to suit your cooking or profit, as long as no crop ends up touching another of its own kind.
+
+## Checking for updates
+
+When you open the page, the version on your own PC asks GitHub whether a newer version has been released. If there is one, a banner at the top gives you a link to download it. Nothing is downloaded or installed for you, and it asks at most about once a day. GitHub sees your IP address, as with any web page you visit.
+
+To turn this off, tick **Don't check for updates** at the bottom of the page. If you run from source, you can also set the environment variable `PALIA_NO_UPDATE_CHECK` to 1 before starting the program.

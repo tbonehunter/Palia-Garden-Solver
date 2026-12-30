@@ -157,3 +157,22 @@ a.button {
 }
 a.button:hover { background: var(--accent-dark); color: #fff; }
 
+/* PC version only: new-release banner and the opt-out box in the footer */
+.update-banner:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #eef5ea;
+  border-color: #b9d3ae;
+  font-weight: 600;
+}
+.update-banner a.button { margin-right: 0; }
+.update-footer {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 24px 32px;
+  font-size: 13px;
+}
+.update-footer label { color: var(--text); margin-right: 8px; }
+

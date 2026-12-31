@@ -119,16 +119,16 @@
     <h3>Planner code</h3>
     <textarea id="out-code" rows="3" readonly></textarea>
     <div class="row">
-      <button id="copy" type="button">Copy planner code</button>
+      <a id="open-planner" class="button" target="_blank" rel="noopener" hidden>Open in Garden Planner</a>
+      <button id="copy" type="button" class="secondary">Copy planner code</button>
       <span id="copy-msg" class="hint"></span>
     </div>
     <p id="out-note" class="hint"></p>
-    <ol class="steps">
-      <li>Click <b>Copy planner code</b>.</li>
-      <li>Open the <a href="https://palia-garden-planner.vercel.app/" target="_blank" rel="noopener">Palia Garden Planner</a>.</li>
-      <li>Click <b>Load</b>, then <b>From Clipboard</b>, then <b>Paste Code</b>.
-        If the planner's <b>Paste Code</b> button does nothing, click in its code box and press <b>Ctrl+V</b> instead.</li>
-    </ol>
+    <p class="hint"><b>Open in Garden Planner</b> opens the planner in a new tab with this garden already
+      laid out. To load the code by hand instead: click <b>Copy planner code</b>, then in the
+      <a href="https://palia-garden-planner.vercel.app/" target="_blank" rel="noopener">Palia Garden Planner</a>
+      click <b>Load</b>, <b>From Clipboard</b>, <b>Paste Code</b> (or press <b>Ctrl+V</b> in its code box
+      if that button does nothing).</p>
     <p class="hint">Tip: in the planner, swapping a crop for another with the same buff keeps every buff,
       as long as the new crop doesn't end up touching another of its own kind.</p>
   </section>

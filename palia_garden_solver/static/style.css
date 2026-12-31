@@ -64,6 +64,13 @@ button {
   cursor: pointer;
 }
 button:hover { background: var(--accent-dark); }
+/* a link that looks like a button (opens the Garden Planner) */
+a.button {
+  display: inline-block; background: var(--accent); color: #fff;
+  border-radius: 6px; padding: 8px 16px; text-decoration: none;
+}
+a.button:hover { background: var(--accent-dark); }
+a.button[hidden] { display: none; }
 button:disabled { opacity: .5; cursor: default; }
 button.secondary { background: #fff; color: var(--accent-dark); border: 1px solid var(--accent); }
 header button.secondary { border-color: #fff; }

@@ -15,7 +15,7 @@ from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROP
 from errors import InputError
 from geometry import garden_for_plot_count, garden_from_shape
 from model import GardenModel
-from planner_code import Layout, decode, encode, level_in, with_level
+from planner_code import Layout, decode, encode, level_in, planner_link, with_level
 from version import VERSION
 
 
@@ -156,7 +156,7 @@ def result_to_dict(r):
         "crop_choice": r.crop_choice, "missing": r.missing,
         "fill": ({"key": r.fill, "name": FERTILISERS[r.fill], "count": r.fill_count,
                   "buff": BUFF_NAMES.get(FERT_BUFF[r.fill])} if r.fill else None),
-        "code": r.code, "note": r.note,
+        "code": r.code, "link": planner_link(r.code), "note": r.note,
     }
 
 

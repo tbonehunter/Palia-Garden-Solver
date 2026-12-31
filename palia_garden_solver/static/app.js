@@ -400,6 +400,8 @@ function renderResult(r, isCheck) {
     $("ranking").appendChild(el("li", {}, `${label} — ${g.proven ? "best possible" : "best found (not proven)"}`));
   }
   $("out-code").value = r.code || "";
+  $("open-planner").hidden = !r.link;
+  if (r.link) $("open-planner").href = r.link;
   $("copy").disabled = !r.code;
   $("copy-msg").textContent = "";
   $("out-note").textContent = r.code ? (r.note ? `Note: ${r.note}` : "") : r.note;

@@ -45,10 +45,15 @@ Once your garden shape is selected, proceed to your desired/required garden crop
 
 ## Loading the result into the Garden Planner
 
+Click **Open in Garden Planner**. The planner opens in a new tab with your garden already laid out, fertilizer included.
+
+To load the code by hand instead:
+
 1. Click **Copy planner code**.
 2. Open the Palia Garden Planner.
 3. Click **Load**, then **From Clipboard**, then **Paste Code**. If the planner's Paste Code button does nothing, click in its code box and press Ctrl+V.
-4. Swap crops for others with the same buff to suit your cooking or profit, as long as no crop ends up touching another of its own kind.
+
+Then swap crops for others with the same buff to suit your cooking or profit, as long as no crop ends up touching another of its own kind.
 
 ## Checking for updates
 

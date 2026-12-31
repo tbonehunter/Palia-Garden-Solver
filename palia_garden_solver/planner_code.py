@@ -97,6 +97,16 @@ def _resolve_big(grid):
     return big
 
 
+PLANNER_URL = "https://palia-garden-planner.vercel.app/"
+
+
+def planner_link(code):
+    """A link that opens the Garden Planner with this layout loaded: the
+    planner reads a "layout" value from its address when it starts. Codes use
+    only letters, digits, "." "_" and "-", which need no escaping."""
+    return f"{PLANNER_URL}?layout={code}" if code else ""
+
+
 def encode(layout):
     """Layout -> planner v0.5 code. Fails if a crop has no known code."""
     missing = sorted({CROPS[k].name for k in layout.grid.values() if not CROPS[k].code})

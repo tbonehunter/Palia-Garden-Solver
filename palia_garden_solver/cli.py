@@ -15,7 +15,7 @@ from errors import InputError
 from geometry import MAX_PLOTS, garden_from_shape
 from options import (DEFAULT_TIME, Options, big_counts_text, buff_list, crop_choice_text,
                      crop_key, crop_list)
-from planner_code import decode, level_in
+from planner_code import decode, level_in, planner_link
 from service import check, solve
 
 
@@ -103,6 +103,9 @@ def print_solution(r):
         print(f"\n{fill_text(r.fill, r.fill_count)} (shown in the planner code).")
     print("\nPlanner code:" if r.code else "\nPlanner code: not available")
     print(r.code or r.note)
+    if r.code:
+        print("\nOpen it in the Garden Planner (click, or paste into a browser):")
+        print(planner_link(r.code))
     if r.code and r.note:
         print(f"Note: {r.note}")
     print("\nTip: in the planner, swapping a crop for another with the same buff keeps every")

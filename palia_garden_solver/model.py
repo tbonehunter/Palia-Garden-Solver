@@ -85,7 +85,12 @@ class GardenModel:
                 raise InputError(f"Not enough room for {n} x {CROPS[key].name}.")
             self.m.Add(sum(v for _, _, v in opts) == n)
             self.place += opts
-        self.cover = {t: [v for _, cells, v in self.place if t in cells] for t in self.g.tiles}
+        # per tile, the tree/bush placements that would cover it: (key, var)
+        self.cover_by = {t: [] for t in self.g.tiles}
+        for key, cells, v in self.place:
+            for t in cells:
+                self.cover_by[t].append((key, v))
+        self.cover = {t: [v for _, v in self.cover_by[t]] for t in self.g.tiles}
 
     def _make_singles(self):
         self.x = {(t, k): self.m.NewBoolVar(f"x{t}{k}") for t in self.g.tiles for k in self.singles}
@@ -105,17 +110,21 @@ class GardenModel:
         return [self.x[tile, k] for k in self.singles
                 if CROPS[k].buff == buff and k != exclude]
 
-    def _big_givers_at(self, tile, buff):
-        return [v for key, cells, v in self.place if tile in cells and CROPS[key].buff == buff]
+    def _big_givers_at(self, tile, buff, exclude=None):
+        return [v for key, v in self.cover_by[tile] if CROPS[key].buff == buff and key != exclude]
 
-    def _big_count(self, cells, buff):
-        return sum(v for n in border(cells, *self.dims) for v in self._single_givers(n, buff))
+    def _big_count(self, cells, buff, own):
+        """Givers of `buff` along a tree or bush's edge, as the Garden Planner
+        counts them: each edge tile holding a crop with that buff, single or
+        part of another tree or bush, but not one of the same kind (`own`)."""
+        return sum(v for n in border(cells, *self.dims)
+                   for v in self._single_givers(n, buff) + self._big_givers_at(n, buff, own))
 
     def _big_crop_rules(self, required):
         for key, cells, v in self.place:
             need = NEED[CROPS[key].size]
             for b in required:
-                self.m.Add(self._big_count(cells, b) >= need).OnlyEnforceIf(v)
+                self.m.Add(self._big_count(cells, b, key) >= need).OnlyEnforceIf(v)
 
     def _make_buff_score(self, buff, required):
         """Tiles receiving `buff`; enforced on every crop if required."""
@@ -136,7 +145,7 @@ class GardenModel:
         for key, cells, v in self.place:
             rb = self.m.NewBoolVar(f"rb{cells[0]}{buff}")
             self.m.AddImplication(rb, v)
-            self.m.Add(self._big_count(cells, buff) >= NEED[CROPS[key].size]).OnlyEnforceIf(rb)
+            self.m.Add(self._big_count(cells, buff, key) >= NEED[CROPS[key].size]).OnlyEnforceIf(rb)
             terms.append(len(cells) * rb)
         return sum(terms)
 

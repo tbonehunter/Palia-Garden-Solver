@@ -18,8 +18,12 @@ def receives(layout, tile, buff, dims):
 
 
 def big_givers(layout, cells, buff, dims):
+    """Givers of `buff` along a tree or bush's edge, as the Garden Planner
+    counts them: each edge tile holding a crop with that buff, single or part
+    of another tree or bush, but not one of the same kind."""
+    own = layout.grid[cells[0]]
     return sum(1 for n in border(cells, *dims)
-               if n in layout.grid and CROPS[layout.grid[n]].size == 1
+               if n in layout.grid and layout.grid[n] != own
                and CROPS[layout.grid[n]].buff == buff)
 
 

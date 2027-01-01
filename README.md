@@ -31,7 +31,7 @@ or close the command window, to stop it.
 **Building the Windows release:** see [Docs/Windows_build.md](Docs/Windows_build.md).
 
 **On a web server:** the same page can run on a host with PHP and Python,
-with no Flask. Solves run one at a time with a time cap (40 seconds by
+with no Flask. Solves run one at a time with a time cap (15 seconds by
 default) to protect the hosting account; see
 [Docs/Web_server_setup.md](Docs/Web_server_setup.md).
 

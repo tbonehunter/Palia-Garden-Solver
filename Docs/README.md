@@ -12,7 +12,10 @@ to see the garden and fine-tune it.
 3. A small black window opens, then the solver opens in your web browser.
 
 No Python or other installs are needed. The page runs on your own computer
-only (address `127.0.0.1`); nothing is sent over the internet.
+only (address `127.0.0.1`). The only thing it does online by itself is ask
+GitHub, about once a day, whether a newer version is out; GitHub sees your IP
+address. To turn that off, tick **Don't check for updates** at the bottom of
+the page.
 
 To stop it, click **Quit** on the page, or close the black window.
 
@@ -79,6 +82,11 @@ code**, paste the code, and pick **Just check it for gaps**.
   better).
 
 ## Loading the result into the Garden Planner
+
+Click **Open in Garden Planner**. The planner opens in a new tab with your
+garden already laid out, fertilizer included.
+
+To load the code by hand instead:
 
 1. Click **Copy planner code**.
 2. Open the [Palia Garden Planner](https://palia-garden-planner.vercel.app/).

@@ -22,11 +22,16 @@ Once your garden shape is selected, proceed to your desired/required garden crop
 	Preserves: crops worth the most as preserves.
 	Cooking: at least one of every crop, with onion, potato, rice, wheat, tomato and carrot kept as even as the buffs allow. If the garden is too small for every crop, the 	result says which didn't fit.
 
-Planner code settings: If you want to know which tiles will need fertilizer to achieve 100% coverage of a particular buff, tick Show fertilizer needed… and choose a fertilizer to have it placed on every crop that doesn't already get its buff from a neighbor, for 100% coverage. For example, Harvest Boost goes only on crops without Harvest Boost buff, and a tree or bush needs one. Speedy Gro matches no crop buff, so it goes on every crop. NOTE: Palia allows only one fertilizer per crop. If you have 100% buff for Water and Weed, and 94% buff for Harvest Boost, you could put Quality Boost fertilizer on all tiles that don't have that, and Harvest Boost fertilizer on all tiles that don't have that. This tool allows ONLY ONE fertilizer to be selected to show 100% buff coverage. If you choose to use multiple fertilizer types, you can place those in the Garden Planner tool.
+Planner code settings: If you want to know which tiles will need fertilizer to achieve 100% coverage of a particular buff, tick Show fertilizer needed… and choose a fertilizer to have it placed on every crop that doesn't already get its buff from a neighbor, for 100% coverage. For example, Harvest Boost goes only on crops without Harvest Boost buff, and a tree or bush needs one. Speedy Gro matches no crop buff, so it goes on every crop. NOTE: Palia allows only one fertilizer per crop. If you have 100% buff for Water and Weed, and 94% buff for Harvest Boost, you could put Quality Up fertilizer on all tiles that don't have that, and Harvest Boost fertilizer on all tiles that don't have that. This tool allows ONLY ONE fertilizer to be selected to show 100% buff coverage. If you choose to use multiple fertilizer types, you can place those in the Garden Planner tool.
 
 Set your Gardening level (this allows Garden Planner to tell you the proportion of starred to regular crop production you'll get - level 25 and above will result in almost 100% starred produce.)
 
-Set the time limit (how long you want Garden Solver to work.) The web-hosted version is restricted to 15 seconds to avoid overburdening the shared webserver. If you're installing this on your computer using the download,the default of 120 seconds is plenty. Most gardens finish well before 30 seconds, and the rest of the time is spent combing through multiple iterations of increasingly futile layout options.
+Set the time limit (how long you want Garden Solver to work.) If you're installing this on your computer using the download, the default of 120 seconds is plenty. Most gardens finish well before 30 seconds, and the rest of the time is spent combing through multiple iterations of increasingly futile layout options.
+
+On a web-hosted version the longest time allowed is shown under the time limit box. The code sets it to 40 seconds, but if you host it on a shared server, or otherwise want to conserve web resources, you can set a lower (or higher) number, 10 or more, by putting a file named config.local.php beside api.php with this code:
+
+	<?php
+	define('MAX_TIME', [set seconds here]);
 
 Click Design garden. The progress panel shows which step it's on and the best score so far. You can click Stop and use best so far at any time to keep the best layout found.
 

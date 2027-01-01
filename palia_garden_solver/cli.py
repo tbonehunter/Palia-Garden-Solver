@@ -319,8 +319,7 @@ def print_summary(o):
               + (" (check only)" if o.check else
                  " (trees/bushes stay put)" if o.keep_big else " (trees/bushes move)"))
     else:
-        print(f"  Plots:          {o.plots}"
-              + (f", layout {o.shape}" if o.shape else ", solver chooses the layout"))
+        print(f"  Plots:          {o.plots}, layout {o.shape}")
     if o.check:
         return
     big = ", ".join(f"{n} {CROPS[k].name}" for k, n in (o.big or {}).items()) or "none"

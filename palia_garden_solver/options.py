@@ -13,7 +13,7 @@ from errors import InputError
 from geometry import MAX_PLOTS, garden_from_shape
 
 # Solver seconds by default. Most gardens finish well before this; the extra
-# time helps the hardest requests (free layouts with trees) and slower PCs.
+# time helps the hardest requests (large gardens with trees) and slower PCs.
 # The web version caps it with MAX_TIME in web_php/api.php.
 DEFAULT_TIME = 120
 
@@ -21,8 +21,8 @@ DEFAULT_TIME = 120
 @dataclass
 class Options:
     code: str = ""            # planner code to start from ("" = none)
-    shape: str = ""           # plot map ("" = solver arranges the plots)
-    plots: int = 0            # plot count when the solver arranges them
+    shape: str = ""           # plot map ("" = most compact shape for `plots`)
+    plots: int = 0            # plot count when there is no code
     big: dict = None          # {"A": 2, ...}; None = take from the code
     keep_big: bool = False    # keep the code's trees/bushes where they are
     cross_joins: bool = True  # trees/bushes may straddle plot joins

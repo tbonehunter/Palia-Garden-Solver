@@ -2,7 +2,7 @@
 
 Designs a starting layout for your Palia garden: every crop watered and
 weed-free by its neighbors, the buffs you rank maximized in order, and a
-code to paste into the [Palia Garden Planner](https://palia-garden-planner.vercel.app/)
+result that opens in the [Palia Garden Planner](https://palia-garden-planner.vercel.app/)
 where you can fine-tune crops for profit, preserves or cooking.
 
 ## Getting it
@@ -25,14 +25,16 @@ Then, from the `palia_garden_solver` folder:
 | `py main.py --help` | Lists the one-line flags for scripted runs |
 
 The browser page is served by a small server on your own computer only
-(127.0.0.1); nothing is sent over the internet. Click **Quit** on the page,
-or close the command window, to stop it.
+(127.0.0.1). The page also asks GitHub whether a newer release is out; tick
+**Don't check for updates**, or set `PALIA_NO_UPDATE_CHECK=1`, to turn that
+off. Click **Quit** on the page, or close the command window, to stop it.
 
 **Building the Windows release:** see [Docs/Windows_build.md](Docs/Windows_build.md).
 
 **On a web server:** the same page can run on a host with PHP and Python,
-with no Flask. Solves run one at a time with a time cap (15 seconds by
-default) to protect the hosting account; see
+with no Flask. Solves run one at a time with a time cap (40 seconds by
+default, changeable with `MAX_TIME` in `config.local.php`) to protect the
+hosting account; see
 [Docs/Web_server_setup.md](Docs/Web_server_setup.md).
 
 ## What it can do
@@ -92,6 +94,7 @@ default) to protect the hosting account; see
       errors.py         the shared input-error type
       version.py        the version number
       templates/, static/   the page
+      templates/topnotice.html  editable text shown at the top of both versions
       templates/notice.html editable text shown at the bottom of both versions
 
 License: MIT. Nortek LLC.

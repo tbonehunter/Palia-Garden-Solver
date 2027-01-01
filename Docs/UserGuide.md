@@ -12,7 +12,7 @@ When you click this option, a text box will appear. Paste a Garden Planner code 
 
 ## Design a new garden
 
-Your next step is the desired garden shape: enter how many 3x3 plots you have and click the grid to match how they join, or let the solver choose. If it chooses, it keeps the garden compact; it may still split it into pieces when that helps the buffs, but the pieces stay close together. Each 3x3 plot consumes 1 tile on the grid. The grid allows placement of 9 plots in a line but does not allow space between a single-line placement - if you've got your plots separated, you can put the isolated plots anywhere on the 9x9 grid that doesn't touch another plot.
+Your next step is the desired garden shape: enter how many 3x3 plots you have and click the grid to match how they join. The grid starts as a 3x3 square, which is usually the best shape: the garden's edge gives no buffs, so the most compact shape has the fewest tiles that miss out. Each 3x3 plot consumes 1 tile on the grid. The grid allows placement of 9 plots in a line but does not allow space between a single-line placement - if you've got your plots separated, you can put the isolated plots anywhere on the 9x9 grid that doesn't touch another plot.
 
 Once your garden shape is selected, proceed to your desired/required garden crops.
 

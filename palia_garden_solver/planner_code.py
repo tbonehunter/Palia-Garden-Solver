@@ -75,7 +75,7 @@ def decode(code):
     rows = max(r for r, _ in grid) // 3 + 1
     cols = max(c for _, c in grid) // 3 + 1
     cand = sorted({(r // 3, c // 3) for r, c in grid})
-    return Garden(rows, cols, cand, True, len(cand)), Layout(grid, big, suffix, ferts)
+    return Garden(rows, cols, cand, len(cand)), Layout(grid, big, suffix, ferts)
 
 
 def _resolve_big(grid):

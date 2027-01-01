@@ -13,7 +13,7 @@ from analysis import analyse, fertiliser_tiles
 from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
                    FERT_BUFF, FERTILISERS, SINGLE_KEYS)
 from errors import InputError
-from geometry import garden_for_plot_count, garden_from_shape
+from geometry import compact_shape, garden_from_shape
 from model import GardenModel
 from planner_code import Layout, decode, encode, level_in, planner_link, with_level
 from version import VERSION
@@ -46,7 +46,7 @@ def build_garden(o):
         return garden_from_shape(o.shape), None
     if o.plots < 1:
         raise InputError("Enter how many plots the garden has.")
-    return garden_for_plot_count(o.plots, o.span or None), None
+    return garden_from_shape(compact_shape(o.plots)), None
 
 
 def shown_buffs(o):

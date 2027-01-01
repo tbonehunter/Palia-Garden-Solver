@@ -42,7 +42,6 @@
     <section id="shape-section">
       <h2>2. Garden shape</h2>
       <label>Number of 3x3 soil plots <input type="number" id="plots" min="1" max="9" value="9"></label>
-      <label class="choice"><input type="checkbox" id="auto-shape"> Let the solver choose how the plots join (slower)</label>
       <div id="shape-editor">
         <p class="hint">Click squares to place your plots: each square is one 3x3 plot.</p>
         <div id="plot-grid"></div>
@@ -81,7 +80,7 @@
       <label>Gardening skill level <input type="number" id="level" min="1" max="100" placeholder="optional"></label>
       <label>Time limit (seconds) <input type="number" id="time" min="10" max="3600" value="120"></label>
       <p class="hint">More time can find a better layout; most gardens finish well before the limit.
-        The extra time helps the hardest requests, such as letting the solver choose the shape with trees.</p>
+        The extra time helps the hardest requests, such as large gardens with several trees and bushes.</p>
       <p id="time-cap" class="hint"></p>
     </section>
 

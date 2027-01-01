@@ -213,11 +213,9 @@ function refreshMode() {
   $("crop-section").hidden = mode === "check";
   $("output-section").hidden = mode === "check";
   for (const inp of document.querySelectorAll("[data-big]")) inp.disabled = mode === "keep";
-  $("auto-shape").disabled = fromCode;
   $("plots").disabled = fromCode;
   shapeLocked = fromCode;
   if (!fromCode) $("code-info").textContent = "";
-  $("shape-editor").hidden = $("auto-shape").checked && !fromCode;
   $("go").textContent = mode === "check" ? "Check layout" : "Design garden";
   refreshPlotGrid();
 }
@@ -262,7 +260,6 @@ function collect() {
     mode,
     code: $("code").value.trim(),
     plots: Number($("plots").value),
-    auto_shape: $("auto-shape").checked,
     shape: shapeString(),
     big,
     cross_joins: $("cross-joins").checked,
@@ -614,7 +611,6 @@ async function init() {
   buildFertSelect();
   buildCropChoice();
   for (const r of document.querySelectorAll('input[name="start"], input[name="codemode"]')) r.addEventListener("change", refreshMode);
-  $("auto-shape").addEventListener("change", refreshMode);
   $("plots").addEventListener("input", refreshPlotGrid);
   $("code").addEventListener("input", onCodeInput);
   $("form").addEventListener("submit", onSubmit);

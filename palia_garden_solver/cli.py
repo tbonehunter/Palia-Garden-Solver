@@ -12,7 +12,7 @@ import threading
 from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
                    FERT_BUFF, FERTILISERS, SINGLE_KEYS)
 from errors import InputError
-from geometry import MAX_PLOTS, garden_from_shape
+from geometry import MAX_PLOTS, compact_shape, garden_from_shape
 from options import (DEFAULT_TIME, Options, big_counts_text, buff_list, crop_choice_text,
                      crop_key, crop_list)
 from planner_code import decode, level_in, planner_link
@@ -220,11 +220,11 @@ def ask_shape(o):
     print("  ###/###/###   a 3x3 square of 9 plots")
     print("  ##/##/##/###  9 plots: three rows of 2, then a row of 3")
     print("  #.#/###       5 plots: a U shape")
-    print("Press Enter to let the solver choose the best arrangement (slower).")
+    print(f"Press Enter for the most compact shape ({compact_shape(o.plots)}), usually the best.")
 
     def convert(text):
         if not text:
-            return ""
+            return compact_shape(o.plots)
         g = garden_from_shape(text)
         if g.n_plots != o.plots:
             raise InputError(f"That layout has {g.n_plots} plots, not {o.plots}.")
@@ -308,7 +308,7 @@ def ask_output(o, start):
                   default="" if default is None else default)
     print("\nMore time can find a better layout; small gardens finish sooner.")
     print("Most gardens finish well before the limit; the extra time helps the")
-    print("hardest ones, such as letting the solver choose the shape with trees.")
+    print("hardest ones, such as large gardens with several trees and bushes.")
     o.time = ask("Maximum solver time in seconds", whole_number(10, 3600), default=int(o.time))
 
 
@@ -381,8 +381,8 @@ def options_from_flags(argv):
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--code", help="planner v0.5 code to start from")
     src.add_argument("--shape", help="plot map, e.g. ###/#.#/### ('#' plot, '.' empty)")
-    src.add_argument("--plots", type=int, help="number of plots; the solver arranges them")
-    p.add_argument("--span", type=int, default=0, help="with --plots: max plots across")
+    src.add_argument("--plots", type=int,
+                     help="number of plots, in the most compact shape (9 = ###/###/###)")
     p.add_argument("--big", help="trees/bushes, e.g. A=2,B=1,Bt=1 (default: from --code)")
     p.add_argument("--keep-big", action="store_true", help="keep the code's trees/bushes in place")
     p.add_argument("--no-cross-joins", action="store_true",
@@ -408,7 +408,7 @@ def options_from_flags(argv):
         raise InputError(f"{', '.join(sorted(clash))} can't be both excluded and included.")
     return Options(
         code=a.code or "", shape=a.shape or "",
-        plots=a.plots or (shape_garden.n_plots if shape_garden else 0), span=a.span,
+        plots=a.plots or (shape_garden.n_plots if shape_garden else 0),
         big=big_counts_text(a.big) if a.big else None, keep_big=a.keep_big,
         cross_joins=not a.no_cross_joins, required=required,
         ranked=buff_list(a.rank, exclude=required),

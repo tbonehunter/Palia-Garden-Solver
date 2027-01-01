@@ -23,7 +23,6 @@ class Options:
     code: str = ""            # planner code to start from ("" = none)
     shape: str = ""           # plot map ("" = solver arranges the plots)
     plots: int = 0            # plot count when the solver arranges them
-    span: int = 0             # max plots across when arranging (0 = auto)
     big: dict = None          # {"A": 2, ...}; None = take from the code
     keep_big: bool = False    # keep the code's trees/bushes where they are
     cross_joins: bool = True  # trees/bushes may straddle plot joins
@@ -113,14 +112,12 @@ def options_from_dict(d):
         o.check, o.keep_big = mode == "check", mode == "keep"
     else:
         o.plots = _number(d.get("plots"), "the number of plots", 1, MAX_PLOTS)
-        o.shape = "" if d.get("auto_shape") else (d.get("shape") or "").strip()
-        if not d.get("auto_shape") and not o.shape:
-            raise InputError("Click the plot grid to draw your garden, or let the "
-                             "solver choose the arrangement.")
-        if o.shape:
-            drawn = garden_from_shape(o.shape).n_plots
-            if drawn != o.plots:
-                raise InputError(f"The grid shows {drawn} plots, not {o.plots}.")
+        o.shape = (d.get("shape") or "").strip()
+        if not o.shape:
+            raise InputError("Click the plot grid to draw your garden.")
+        drawn = garden_from_shape(o.shape).n_plots
+        if drawn != o.plots:
+            raise InputError(f"The grid shows {drawn} plots, not {o.plots}.")
     o.required = buff_list(",".join(d.get("required") or []), 2)
     o.ranked = buff_list(",".join(d.get("ranked") or []), exclude=o.required)
     if o.check:

@@ -25,9 +25,9 @@ because the program is new and not code-signed. Click **More info**, then
 1. **Starting point**: design a new garden, or paste a Garden Planner code
    to check it or rebuild it.
 2. **Garden shape**: enter how many 3x3 plots you have and click the grid to
-   match how they join, or let the solver choose. If it chooses, it keeps the
-   garden compact; it may still split it into pieces when that helps the
-   buffs, but the pieces stay close together.
+   match how they join. The grid starts as a 3x3 square, usually the best
+   shape: the garden's edge gives no buffs, so the most compact shape has the
+   fewest tiles that miss out.
 3. **Trees and bushes**: how many of each you want.
 4. **Buffs**: *Required* buffs (up to two, usually Water Retain and Weed
    Block) are given to every crop. *Ranked* buffs are then maximized in the

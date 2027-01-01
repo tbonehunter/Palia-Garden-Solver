@@ -37,10 +37,9 @@ default) to protect the hosting account; see
 
 ## What it can do
 
-- **Design a new garden** from the number of plots and how they join
-  (draw it, or let the solver choose the arrangement), the trees and bushes
-  you want, and your crop choices. When the solver chooses the arrangement,
-  it keeps the garden as compact as the buffs allow.
+- **Design a new garden** from the shape of your plots (draw how they join;
+  the command line's `--plots` uses the most compact shape), the trees and
+  bushes you want, and your crop choices.
 - **Check a planner code** for crops missing water or weed protection and
   for identical crops touching.
 - **Rebuild a planner code**, keeping its trees and bushes in place or
@@ -58,9 +57,6 @@ default) to protect the hosting account; see
 - *Required* buffs (up to two) are given to every crop, or no layout is made.
 - *Ranked* buffs are maximized in strict order, each scored by the tiles that
   actually receive it (a tree or bush counts all its tiles).
-- When the solver chooses the arrangement, every step prefers the most
-  compact garden among equally good ones, so separate pieces sit close
-  together. This never costs a buffed tile.
 - Among crops that give the same buffs, the *crop choice* decides: **Gold**
   (best raw value), **Preserves** (best jarred value), or **Cooking** (every
   crop at least once, then onion, potato, rice, wheat, tomato and carrot

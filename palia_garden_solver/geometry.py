@@ -1,11 +1,12 @@
 # geometry.py - Garden shape and tile neighbourhoods
 """
-Plots are 3x3 squares on a 3-tile grid. A Garden lists the plot positions
-that may hold soil; fixed gardens use them all, free ones let the solver
-choose which positions to fill.
+Plots are 3x3 squares on a 3-tile grid. A Garden lists its plot positions;
+the player draws the shape, or compact_shape() gives the tightest one for a
+plot count.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from errors import InputError
@@ -20,12 +21,11 @@ def check_plot_count(n):
 
 @dataclass
 class Garden:
-    """Candidate plot positions (plot row, plot col) and which are fixed on."""
-    rows: int                 # plot rows in the candidate area
-    cols: int                 # plot cols in the candidate area
-    candidates: list          # [(pr, pc)] positions a plot may occupy
-    fixed: bool               # True: every candidate is a placed plot
-    n_plots: int              # plots to place
+    """The garden's plots as (plot row, plot col) inside its bounding box."""
+    rows: int                 # plot rows in the bounding box
+    cols: int                 # plot cols in the bounding box
+    candidates: list          # [(pr, pc)] the placed plots
+    n_plots: int              # how many plots
 
     @property
     def tiles(self):
@@ -57,12 +57,15 @@ def garden_from_shape(shape):
     if not cand:
         raise InputError("The layout has no plots ('#').")
     check_plot_count(len(cand))
-    return Garden(len(lines), cols, cand, True, len(cand))
+    return Garden(len(lines), cols, cand, len(cand))
 
 
-def garden_for_plot_count(n, span=None):
-    """Free arrangement of n plots inside a span x span area of plot spots."""
+def compact_shape(n):
+    """The most compact shape for n plots, as a plot map: as near square as
+    possible, filled row by row (9 -> ###/###/###, 7 -> ###/###/#..).
+    Border tiles give no buffs, so the fewest of them is almost always best."""
     check_plot_count(n)
-    span = span or min(n, 5)
-    cand = [(r, c) for r in range(span) for c in range(span)]
-    return Garden(span, span, cand, False, n)
+    cols = math.isqrt(n - 1) + 1          # ceil(sqrt(n)): wider rather than taller
+    rows = -(-n // cols)                  # ceil(n / cols)
+    cells = ["#" if i < n else "." for i in range(rows * cols)]
+    return "/".join("".join(cells[r * cols:(r + 1) * cols]) for r in range(rows))

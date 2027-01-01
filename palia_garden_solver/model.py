@@ -1,6 +1,6 @@
 # model.py - The CP-SAT model that designs a garden
 """
-Builds one constraint model per job: where plots, trees and bushes go, which
+Builds one constraint model per job: where trees and bushes go, which
 single-tile crop fills each remaining tile, the buff rules, and a score per
 buff (tiles that actually receive it). solve_ranked() then maximises the
 ranked buffs in strict order.
@@ -40,17 +40,9 @@ class GardenModel:
 
     # --- variables -------------------------------------------------------
     def _make_plots(self):
-        self.plot = {p: (1 if self.g.fixed else self.m.NewBoolVar(f"plot{p}"))
-                     for p in self.g.candidates}
-        if not self.g.fixed:
-            self.m.Add(sum(self.plot.values()) == self.g.n_plots)
-            # symmetry: shape touches the top row and the left column
-            self.m.AddBoolOr([self.plot[p] for p in self.plot if p[0] == 0])
-            self.m.AddBoolOr([self.plot[p] for p in self.plot if p[1] == 0])
-        self.exists = {}
-        for t in self.g.tiles:
-            p = self.g.plot_of(t)
-            self.exists[t] = self.plot.get(p, 0)
+        """1 for each tile on soil, 0 for the gaps in the garden's shape."""
+        plots = set(self.g.candidates)
+        self.exists = {t: int(self.g.plot_of(t) in plots) for t in self.g.tiles}
 
     def _anchors(self, size):
         """Top-left tiles a big crop may use: anywhere its whole footprint
@@ -77,9 +69,6 @@ class GardenModel:
                 if fixed is not None and (key, cells) not in fixed:
                     continue
                 v = self.m.NewBoolVar(f"{key}{r0}_{c0}")
-                for p in {self.g.plot_of(t) for t in cells}:
-                    if not isinstance(self.plot[p], int):
-                        self.m.AddImplication(v, self.plot[p])
                 opts.append((key, cells, v))
             if len(opts) < n:
                 raise InputError(f"Not enough room for {n} x {CROPS[key].name}.")
@@ -152,17 +141,6 @@ class GardenModel:
     def require_crop(self, key):
         self.m.Add(sum(self.x[t, key] for t in self.g.tiles) >= 1)
 
-    def spread(self):
-        """How far the placed plots reach down and across (free layouts only).
-        The symmetry rules already make the garden touch the top row and the
-        left column, so this is the size of the garden's bounding box."""
-        last_row = self.m.NewIntVar(0, self.g.rows - 1, "last_row")
-        last_col = self.m.NewIntVar(0, self.g.cols - 1, "last_col")
-        for (pr, pc), v in self.plot.items():
-            self.m.Add(last_row >= pr).OnlyEnforceIf(v)
-            self.m.Add(last_col >= pc).OnlyEnforceIf(v)
-        return last_row + last_col
-
     def crop_count(self, key):
         return sum(self.x[t, key] for t in self.g.tiles)
 
@@ -221,14 +199,6 @@ class GardenModel:
         mains = [g for g in goals if g[2] == "main"]
         weights = [2 * (len(mains) - mains.index(g)) if g[2] == "main" else 1
                    for g in goals]
-        # In a free layout, every step also prefers a compact garden: the
-        # spread is weighted below one point of the goal, so it only decides
-        # between layouts that score the same and never costs a buffed tile.
-        if self.g.fixed:
-            spread, weight, max_spread = 0, 1, 0
-        else:
-            max_spread = self.g.rows + self.g.cols - 2
-            spread, weight = self.spread(), max_spread + 1
         deadline = time.monotonic() + seconds
         results, best, stopped = [], None, False
         for step, (name, expr, kind) in enumerate(goals, 1):
@@ -238,14 +208,13 @@ class GardenModel:
             share = max(0.0, deadline - time.monotonic()) * weights[step - 1] / sum(weights[step - 1:])
             if kind == "tidy":
                 share = min(share, TIDY_SECONDS)
-            self.m.Maximize(expr * weight - spread)
+            self.m.Maximize(expr)
             solver = cp_model.CpSolver()
             solver.parameters.max_time_in_seconds = max(MIN_STEP_SECONDS, share)
             solver.parameters.num_workers = 2
             cap = (9 * self.g.n_plots if name in BUFFS
                    else len(self.singles) if name == "crops present" else None)
-            report = _ProgressReporter(name, step, len(goals), on_progress, expr,
-                                       weight, max_spread, cap)
+            report = _ProgressReporter(name, step, len(goals), on_progress, expr, cap)
             with _StopWatcher(solver, stop) as watcher:
                 status = solver.StatusName(solver.Solve(self.m, report))
             stopped = watcher.fired
@@ -287,11 +256,10 @@ class GardenModel:
 class _ProgressReporter(cp_model.CpSolverSolutionCallback):
     """Passes each better layout's score to an optional callback."""
 
-    def __init__(self, goal, step, steps, callback, expr, weight, max_spread, cap):
+    def __init__(self, goal, step, steps, callback, expr, cap):
         super().__init__()
         self.goal, self.step, self.steps, self.callback = goal, step, steps, callback
-        self.expr = expr  # the goal itself, without the compactness tie-break
-        self.weight, self.max_spread, self.cap = weight, max_spread, cap
+        self.expr, self.cap = expr, cap
 
     def on_solution_callback(self):
         if self.callback:
@@ -303,9 +271,9 @@ class _ProgressReporter(cp_model.CpSolverSolutionCallback):
 
     def _bound(self):
         """Highest the goal could still reach, as far as the solver knows.
-        Its own bound is on goal*weight - spread, and is often loose early on,
-        so it is capped at the garden's tile count for buffs."""
-        bound = int((self.BestObjectiveBound() + self.max_spread) // self.weight)
+        It is often loose early on, so it is capped at the garden's tile
+        count for buffs."""
+        bound = int(self.BestObjectiveBound())
         return bound if self.cap is None else min(bound, self.cap)
 
 

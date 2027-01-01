@@ -4,7 +4,7 @@ Copies the page into a folder on the web server and builds its index.html
 from the same template the PC version uses, so the two never drift apart.
 
 Run on the server after cloning or pulling the repository:
-    ~/private/gsvenv/bin/python ~/private/Palia-Garden-Solver/web_php/deploy.py /home/nortek/www/mods
+    ~/private/gsvenv/bin/python ~/private/Palia-Garden-Solver/web_php/deploy.py /home/pathtoyourfolder/
 
 Writes into the folder:
   index.html  generated from templates/index.html

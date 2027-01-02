@@ -152,16 +152,61 @@ def _run_length(toks):
 
 
 
+# The settings tail after the layout, e.g. "_L33NssCr0.PS-TP-Fr0.Hs", has three
+# parts, as the planner splits it: general settings (L<level>, Nss for "no
+# star seeds", and others), then "Cr0." with how each crop is processed, then
+# "Fr0." with where fertiliser comes from.
+
+def _split_settings(suffix):
+    text = suffix.lstrip("_")
+    crop_at, fert_at = text.find("Cr0."), text.find("Fr0.")
+    ends = [i for i in (crop_at, fert_at) if i != -1]
+    general = text[:min(ends)] if ends else text
+    crops = text[crop_at:fert_at if fert_at > crop_at else len(text)] if crop_at != -1 else ""
+    ferts = text[fert_at:] if fert_at != -1 else ""
+    return re.findall(r"[A-Z][a-z0-9]*", general), crops, ferts
+
+
+def _join_settings(general, crops, ferts):
+    text = ("".join(general) + crops + ferts).rstrip("-")  # the planner drops a last "-"
+    return "_" + text if text else ""
+
+
 def level_in(suffix):
     """Gardening level stored in a planner settings tail like '_L25Fr0.Hn'."""
-    m = re.search(r"L(\d+)", suffix)
-    return int(m[1]) if m else None
+    for tok in _split_settings(suffix)[0]:
+        if re.fullmatch(r"L\d+", tok):
+            return int(tok[1:])
+    return None
+
+
+def star_seeds_in(suffix):
+    """False if the settings say star seeds aren't used (the planner's default is True)."""
+    return "Nss" not in _split_settings(suffix)[0]
 
 
 def with_level(suffix, level):
     """Settings tail with the level set (other settings kept as they were)."""
     if not level:
         return suffix
-    if level_in(suffix) is not None:
-        return re.sub(r"L\d+", f"L{level}", suffix, count=1)
-    return f"_L{level}" + suffix.lstrip("_")
+    general, crops, ferts = _split_settings(suffix)
+    general = [t for t in general if not re.fullmatch(r"L\d+", t)]
+    return _join_settings([f"L{level}"] + general, crops, ferts)
+
+
+def with_star_seeds(suffix, star_seeds):
+    """Settings tail with star seeds on (the default, no marker) or off ("Nss")."""
+    general, crops, ferts = _split_settings(suffix)
+    general = [t for t in general if t != "Nss"] + ([] if star_seeds else ["Nss"])
+    return _join_settings(general, crops, ferts)
+
+
+def with_processing(suffix, uses):
+    """Settings tail telling the planner how to process each crop, so its
+    gold figures match the crop choice. uses[(code, star)] is "preserve" or
+    "seed"; crops sold raw are left out, as the planner does."""
+    general, _, ferts = _split_settings(suffix)
+    parts = [code + ("" if star else ".") + use[0].upper()
+             for (code, star), use in uses.items() if use != "raw"]
+    crops = "Cr0." + "".join(f"{p}-" for p in parts) if parts else ""
+    return _join_settings(general, crops, ferts)

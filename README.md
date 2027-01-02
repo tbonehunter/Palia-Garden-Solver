@@ -60,9 +60,14 @@ hosting account; see
 - *Ranked* buffs are maximized in strict order, each scored by the tiles that
   actually receive it (a tree or bush counts all its tiles).
 - Among crops that give the same buffs, the *crop choice* decides: **Gold**
-  (best raw value), **Preserves** (best jarred value), or **Cooking** (every
-  crop at least once, then onion, potato, rice, wheat, tomato and carrot
-  balanced). It's a starting point: swap crops of the same buff in the
+  (best raw value), **Preserves** (best jarred value), **Seeds** (best value
+  through the Seed Collector), **Best use** (each crop at its best of the
+  three), or **Cooking** (every crop at least once, then onion, potato, rice,
+  wheat, tomato and carrot balanced).
+- Crop values follow the Garden Planner's harvest math: Harvest Boost adds
+  half the base yield, and star chance comes from the gardening level, star
+  seeds and Quality Boost. Each tile is valued by the buffs its crop actually
+  receives, so the most valuable crops go where the boosts are. It's a starting point: swap crops of the same buff in the
   planner to fine-tune.
 - Time goes mostly to your top priorities: earlier steps get a larger share,
   tie-breaks a few seconds, and time a step doesn't need rolls forward.

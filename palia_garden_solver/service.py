@@ -9,13 +9,15 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from analysis import analyse, fertiliser_tiles
+from analysis import analyse, fertiliser_tiles, receives
 from crops import (BIG_KEYS, BUFF_NAMES, BUFFS, COOKING_MAIN, CROP_CHOICES, CROPS,
                    FERT_BUFF, FERTILISERS, SINGLE_KEYS)
 from errors import InputError
 from geometry import compact_shape, garden_from_shape
 from model import GardenModel
-from planner_code import Layout, decode, encode, level_in, planner_link, with_level
+from planner_code import (Layout, decode, encode, level_in, planner_link, star_seeds_in,
+                          with_level, with_processing, with_star_seeds)
+from values import crop_use, tile_value, value_terms
 from version import VERSION
 
 
@@ -34,6 +36,8 @@ class Result:
     missing: list = field(default_factory=list)  # Cooking: allowed crops that didn't fit
     fill: str = ""                   # fertiliser letter placed for full coverage
     fill_count: int = 0              # how many of it: a tree or bush counts once
+    value: float = 0.0               # gold per day from the single-tile crops
+    uses: dict = field(default_factory=dict)  # crop key -> how a star crop is used
     status: str = "OK"               # "OK", "STOPPED" or "CHECK"
     seconds: float = 0.0
 
@@ -93,9 +97,13 @@ def solve(o, on_progress=None, stop=None):
                         o.required, fixed, o.cross_joins)
     for k in o.include:
         model.require_crop(k)
+    level, star_seeds = growing_settings(o, start)
+    choice = value_choice(o.crop_choice)
+    terms = {k: value_terms(k, choice, level, star_seeds) for k in singles_for(o)}
+    covered = [FERT_BUFF[o.fill]] if o.fill and FERT_BUFF[o.fill] else []
     t0 = time.time()
     layout, ranking, status = model.solve_ranked(o.ranked, o.time, on_progress, stop,
-                                                 o.crop_choice)
+                                                 o.crop_choice, terms, covered)
     if layout is None:
         if status == "INFEASIBLE":
             raise InputError("No layout can meet these requirements. Try fewer required "
@@ -103,15 +111,67 @@ def solve(o, on_progress=None, stop=None):
         if status == "STOPPED":
             raise InputError("Stopped before any layout was found.")
         raise InputError(f"No layout found in the time allowed ({status}). Try more time.")
-    layout.suffix = with_level(start.suffix if start else "", o.level)
+    layout.suffix = planner_settings(start.suffix if start else "", layout, o,
+                                     level, star_seeds)
     fill_count = add_fertiliser(layout, garden, o.fill)
     missing = []
     if o.crop_choice == "cooking":
         used = set(layout.grid.values())
         missing = [CROPS[k].name for k in singles_for(o) if k not in used]
+    dims = (garden.rows * 3, garden.cols * 3)
+    choice = value_choice(o.crop_choice)
+    uses = {k: crop_use(CROPS[k].produce, choice, True)
+            for k in set(layout.grid.values()) if CROPS[k].produce}
     return _package(layout, garden, o, ranking=ranking, status=status,
                     seconds=time.time() - t0, crop_choice=o.crop_choice, missing=missing,
-                    fill=o.fill, fill_count=fill_count)
+                    fill=o.fill, fill_count=fill_count,
+                    value=estimate_value(layout, dims, o, level, star_seeds), uses=uses)
+
+
+def growing_settings(o, start):
+    """Gardening level and star seeds: as entered, else from the starting
+    code, else the planner's defaults (level 0, star seeds)."""
+    suffix = start.suffix if start else ""
+    level = o.level if o.level is not None else (level_in(suffix) or 0)
+    star = o.star_seeds if o.star_seeds is not None else star_seeds_in(suffix)
+    return level, star
+
+
+def value_choice(crop_choice):
+    """The crop value a crop choice uses: cooking breaks its last ties by gold."""
+    return "gold" if crop_choice == "cooking" else crop_choice
+
+
+def crop_uses(keys, crop_choice):
+    """{(planner code, star): use} for the crops in a layout."""
+    choice = value_choice(crop_choice)
+    return {(CROPS[k].code, star): crop_use(CROPS[k].produce, choice, star)
+            for k in keys if CROPS[k].produce and CROPS[k].code for star in (True, False)}
+
+
+def planner_settings(suffix, layout, o, level, star_seeds):
+    """The output code's settings: the level, star seeds, and (for every crop
+    choice but Gold and Cooking) how the planner should process each crop."""
+    suffix = with_star_seeds(with_level(suffix, level or None), star_seeds)
+    if o.crop_choice in ("gold", "cooking"):
+        return suffix
+    return with_processing(suffix, crop_uses(set(layout.grid.values()), o.crop_choice))
+
+
+def estimate_value(layout, dims, o, level, star_seeds):
+    """Gold per day from the layout's single-tile crops, counting the buffs
+    each tile actually gets (and the fill fertiliser, if any)."""
+    choice = value_choice(o.crop_choice)
+    covered = FERT_BUFF[o.fill] if o.fill else None
+    big = {t for _, cells in layout.big for t in cells}
+    total = 0.0
+    for t, k in layout.grid.items():
+        if t in big or not CROPS[k].produce:
+            continue
+        h = covered == "harvest" or receives(layout, t, "harvest", dims)
+        q = covered == "quality" or receives(layout, t, "quality", dims)
+        total += tile_value(k, choice, h, q, level, star_seeds)
+    return total
 
 
 def add_fertiliser(layout, garden, letter):
@@ -142,7 +202,8 @@ def result_to_dict(r):
         cells.append(line)
     used = sorted(set(grid.values()), key=lambda k: (BUFFS.index(CROPS[k].buff), k))
     legend = [{"key": k, "name": CROPS[k].name, "buff": CROPS[k].buff,
-               "count": sum(1 for v in grid.values() if v == k) // CROPS[k].size ** 2}
+               "count": sum(1 for v in grid.values() if v == k) // CROPS[k].size ** 2,
+               "use": r.uses.get(k, "")}
               for k in used]
     coverage = [{"buff": b, "name": BUFF_NAMES[b], "got": r.report[b][0],
                  "total": r.report[b][1], "gaps": r.report[b][2],
@@ -154,6 +215,7 @@ def result_to_dict(r):
         "touching": [[list(a), list(b)] for a, b in r.touching],
         "ranking": [{"goal": g, "value": v, "proven": p} for g, v, p in r.ranking],
         "crop_choice": r.crop_choice, "missing": r.missing,
+        "value": round(r.value), "show_uses": r.crop_choice in ("preserves", "seeds", "best"),
         "fill": ({"key": r.fill, "name": FERTILISERS[r.fill], "count": r.fill_count,
                   "buff": BUFF_NAMES.get(FERT_BUFF[r.fill])} if r.fill else None),
         "code": r.code, "link": planner_link(r.code), "note": r.note,
@@ -188,4 +250,4 @@ def decode_summary(code):
     for k, _ in layout.big:
         counts[k] = counts.get(k, 0) + 1
     return {"shape": shape, "plots": len(cand), "big": counts,
-            "level": level_in(layout.suffix)}
+            "level": level_in(layout.suffix), "star_seeds": star_seeds_in(layout.suffix)}

@@ -36,6 +36,7 @@ class GardenModel:
         self._make_singles()
         self._no_identical_touching()
         self._big_crop_rules(required)
+        self.recv = {}  # (tile, buff) -> 1 only if that tile's crop receives the buff
         self.score = {b: self._make_buff_score(b, b in required) for b in BUFFS}
 
     # --- variables -------------------------------------------------------
@@ -130,6 +131,7 @@ class GardenModel:
             self.m.Add(sum(self.x[t, k] for k in self.singles) >= 1).OnlyEnforceIf(recv)
             if required:
                 self.m.Add(recv + sum(self.cover[t]) == self.exists[t])
+            self.recv[t, buff] = recv
             terms.append(recv)
         for key, cells, v in self.place:
             rb = self.m.NewBoolVar(f"rb{cells[0]}{buff}")
@@ -144,12 +146,27 @@ class GardenModel:
     def crop_count(self, key):
         return sum(self.x[t, key] for t in self.g.tiles)
 
-    def crop_value(self, choice):
-        """Total value of the single-tile crops for a crop choice, in tenths
-        of gold per day ('cooking' uses gold to break its last ties)."""
-        field = "preserves" if choice == "preserves" else "gold"
-        return sum(int(round(10 * getattr(CROPS[k], field))) * self.x[t, k]
-                   for t in self.g.tiles for k in self.singles)
+    def crop_value(self, terms, covered=()):
+        """Total value of the single-tile crops, in tenths of gold per day.
+        terms[k] = (plain, extra with Harvest Boost, extra with Quality
+        Boost, extra with both), from values.value_terms. A tile earns an
+        extra only when its crop receives that buff, or when the buff is in
+        `covered` (fertiliser on every crop that lacks it)."""
+        total = []
+        for t in self.g.tiles:
+            total += [terms[k][0] * self.x[t, k] for k in self.singles]
+            for i, buffs in ((1, ("harvest",)), (2, ("quality",)), (3, ("harvest", "quality"))):
+                gain = [(terms[k][i], self.x[t, k]) for k in self.singles if terms[k][i] > 0]
+                if not gain:
+                    continue
+                top = max(c for c, _ in gain)
+                extra = self.m.NewIntVar(0, top, f"v{i}{t}")
+                self.m.Add(extra <= sum(c * x for c, x in gain))
+                for b in buffs:
+                    if b not in covered:
+                        self.m.Add(extra <= top * self.recv[t, b])
+                total.append(extra)
+        return sum(total)
 
     def crops_present(self):
         """Number of allowed single-tile crops with at least one tile."""
@@ -168,7 +185,7 @@ class GardenModel:
             self.m.Add(fewest <= self.crop_count(k))
         return fewest
 
-    def goals(self, ranked, crop_choice):
+    def goals(self, ranked, crop_choice, value_terms, covered=()):
         """The steps of a solve, in priority order: (name, expression, kind).
         kind is "main" for the player's priorities and "tidy" for tie-breaks."""
         steps = []
@@ -177,12 +194,12 @@ class GardenModel:
         steps += [(b, self.score[b], "main") for b in ranked]
         if crop_choice == "cooking":
             steps.append(("cooking balance", self.cooking_balance(), "tidy"))
-        steps.append(("crop value", self.crop_value(crop_choice), "tidy"))
+        steps.append(("crop value", self.crop_value(value_terms, covered), "tidy"))
         return steps
 
     # --- solving ---------------------------------------------------------
     def solve_ranked(self, ranked, seconds, on_progress=None, stop=None,
-                     crop_choice="gold"):
+                     crop_choice="gold", value_terms=None, covered=()):
         """Lexicographic: each step is maximised in turn, then held while the
         later ones are worked on.
 
@@ -195,7 +212,7 @@ class GardenModel:
         the best layout found so far. Returns (layout, results, status),
         status "OK", "STOPPED" or the solver's status when nothing was found.
         """
-        goals = self.goals(ranked, crop_choice)
+        goals = self.goals(ranked, crop_choice, value_terms, covered)
         mains = [g for g in goals if g[2] == "main"]
         weights = [2 * (len(mains) - mains.index(g)) if g[2] == "main" else 1
                    for g in goals]

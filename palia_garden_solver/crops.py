@@ -6,19 +6,34 @@ if the Palia Garden Planner changes its codes; nothing else should need to.
   code           the planner's letter code (None = unknown; such a crop is
                  left out unless included, and no planner code can be made)
   code_verified  seen in a real planner v0.5 code
-  gold           gold per tile per day, sold raw, net of seed cost
-  preserves      gold per tile per day, sold as preserves, net of seed cost
-                 (crops that can't be preserved use their raw value)
+  produce        growth and prices for single-tile crops (see Produce);
+                 values.py turns these into gold per tile per day
 
-The two values follow the Palia Garden Planner's defaults: star quality, seeds
-replanted from part of the harvest, no Harvest Boost. They only break ties
-between layouts with the same buffs; players fine-tune crops in the planner.
-Trees and bushes have no values: the player chooses how many of those to
-plant.
+The numbers match the Palia Garden Planner's crop data. Trees and bushes have
+no produce here: the player chooses how many of those to plant, so their
+value never decides between layouts.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Price:
+    base: float           # normal quality
+    star: float           # star quality
+
+
+@dataclass(frozen=True)
+class Produce:
+    yield_base: int       # crops per harvest without Harvest Boost
+    harvests: int         # harvests over the plant's life
+    days: int             # days the plant occupies its tile
+    raw: Price            # selling price of one crop
+    preserve: Price | None  # one Preserve Jar of it (None = can't be preserved)
+    seed: Price           # one seed (what the Seed Collector makes)
+    crops_in: int         # crops per Seed Collector run
+    seeds_out: int        # seeds per run
 
 
 @dataclass(frozen=True)
@@ -28,21 +43,25 @@ class Crop:
     size: int             # 1, 2 or 3 tiles wide
     code: str | None
     code_verified: bool
-    gold: float = 0.0
-    preserves: float = 0.0
+    produce: Produce | None = None
+
+
+def _p(yield_base, harvests, days, raw, preserve, seed, crops_in, seeds_out):
+    return Produce(yield_base, harvests, days, Price(*raw),
+                   Price(*preserve) if preserve else None, Price(*seed), crops_in, seeds_out)
 
 
 CROPS = {
-    "T":  Crop("Tomato",             "water",   1, "T",  True, 22.1, 33.1),
-    "P":  Crop("Potato",             "water",   1, "P",  True, 23.4, 35.7),
-    "Cb": Crop("Napa Cabbage",       "water",   1, "Cb", True, 18.3, 27.5),
-    "Bk": Crop("Bok Choy",           "weed",    1, "Bk", True, 26.2, 39.1),
-    "C":  Crop("Carrot",             "weed",    1, "C",  True, 19.8, 29.8),
-    "O":  Crop("Onion",              "weed",    1, "O",  True, 19.7, 29.3),
-    "R":  Crop("Rice",               "harvest", 1, "R",  True, 23.3, 23.3),
-    "W":  Crop("Wheat",              "harvest", 1, "W",  True, 21.4, 21.4),
-    "Cr": Crop("Corn",               "harvest", 1, "Cr", True, 21.0, 31.5),
-    "Co": Crop("Cotton",             "quality", 1, "Co", True, 22.3, 22.3),
+    "T":  Crop("Tomato",             "water",   1, "T",  True, _p(2, 4, 10, (23, 34), (34, 51), (40, 60), 3, 2)),
+    "P":  Crop("Potato",             "water",   1, "P",  True, _p(2, 1, 5, (45, 67), (68, 102), (20, 30), 1, 4)),
+    "Cb": Crop("Napa Cabbage",       "water",   1, "Cb", True, _p(2, 1, 6, (40, 60), (60, 90), (10, 15), 1, 6)),
+    "Bk": Crop("Bok Choy",           "weed",    1, "Bk", True, _p(2, 1, 3, (30, 45), (45, 67), (15, 22), 1, 4)),
+    "C":  Crop("Carrot",             "weed",    1, "C",  True, _p(2, 1, 3, (23, 34), (34, 51), (7, 10), 1, 4)),
+    "O":  Crop("Onion",              "weed",    1, "O",  True, _p(2, 1, 4, (30, 45), (45, 67), (10, 15), 1, 4)),
+    "R":  Crop("Rice",               "harvest", 1, "R",  True, _p(2, 1, 3, (27, 40), None, (11, 16), 1, 4)),
+    "W":  Crop("Wheat",              "harvest", 1, "W",  True, _p(2, 1, 4, (33, 49), None, (12, 18), 1, 4)),
+    "Cr": Crop("Corn",               "harvest", 1, "Cr", True, _p(2, 1, 5, (40, 60), (60, 90), (15, 22), 1, 4)),
+    "Co": Crop("Cotton",             "quality", 1, "Co", True, _p(2, 1, 5, (45, 67), None, (20, 30), 1, 3)),
     "A":  Crop("Apple Tree",         "harvest", 3, "A",  True),
     "B":  Crop("Blueberry Bush",     "harvest", 2, "B",  True),
     "Bt": Crop("Batterfly Beans",    "harvest", 2, "Bt", True),
@@ -68,6 +87,8 @@ BIG_KEYS = [k for k, c in CROPS.items() if c.size > 1]
 CROP_CHOICES = {
     "gold": "Gold: favor crops that sell best raw",
     "preserves": "Preserves: favor crops worth most as preserves",
+    "seeds": "Seeds: favor crops worth most turned into seeds",
+    "best": "Best use: value each crop at its best of raw, preserves or seeds",
     "cooking": "Cooking: at least one of every crop, with the main cooking "
                "crops balanced",
 }

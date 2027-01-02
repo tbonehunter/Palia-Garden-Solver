@@ -41,6 +41,9 @@ because the program is new and not code-signed. Click **More info**, then
    what to favor when several crops give the same buff:
    - **Gold**: crops that sell best raw.
    - **Preserves**: crops worth the most as preserves.
+   - **Seeds**: crops worth the most turned into seeds in the Seed Collector.
+   - **Best use**: each crop valued at the best of selling raw, preserving or
+     making seeds; the results say which to use for each crop.
    - **Cooking**: at least one of every crop, with onion, potato, rice,
      wheat, tomato and carrot kept as even as the buffs allow. If the garden
      is too small for every crop, the result says which didn't fit.
@@ -49,7 +52,9 @@ because the program is new and not code-signed. Click **More info**, then
    buff from a neighbor, for 100% coverage. For example, Harvest Boost goes
    only on crops without Harvest Boost, and a tree or bush needs one. Speedy
    Gro matches no crop buff, so it goes on every crop. Then set your
-   Gardening level and the time limit. The default of 120 seconds is plenty;
+   Gardening level, tick **I plant star seeds** if you do (together they set
+   how many crops come up star quality, which the solver uses to value each
+   tile), and the time limit. The default of 120 seconds is plenty;
    most gardens finish well before it.
 
 Click **Design garden**. The progress panel shows which step it's on and the
@@ -67,7 +72,9 @@ code**, paste the code, and pick **Just check it for gaps**.
 - **Fertilizer**: if you asked for it, a small letter in a tile's corner
   marks where it goes, and a line such as "Needs 9 Harvest Boost for 100%
   Harvest Boost" tells you how much to make. It's in the planner code too.
-- **Crops**: how many of each crop the layout uses.
+- **Crops**: how many of each crop the layout uses and, with Preserves,
+  Seeds or Best use, how to process each one, plus an estimate of the gold
+  per day from the single-tile crops.
 - **Buff coverage**: for each buff, how many tiles receive it, for example
   "68/81 tiles". Under a buff you asked for, a line such as "5 crops without
   Weed Block (13 tiles)" lists what misses out. The two numbers differ

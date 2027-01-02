@@ -235,6 +235,7 @@ async function loadCode() {
     $("plots").value = info.plots;
     for (const inp of document.querySelectorAll("[data-big]")) inp.value = info.big[inp.dataset.big] || 0;
     $("level").value = info.level || "";
+    $("star-seeds").checked = info.star_seeds !== false;
     const big = Object.entries(info.big).map(([k, n]) => `${n} ${k}`).join(", ") || "no trees or bushes";
     $("code-info").textContent = `Read OK: ${info.plots} plots, ${big}` +
       (info.level ? `, Gardening level ${info.level}` : "") + ".";
@@ -269,6 +270,7 @@ function collect() {
     include: [...document.querySelectorAll("[data-once]")].filter((x) => x.checked).map((x) => x.dataset.once),
     fill: $("fill-on").checked ? $("fill").value : "",
     level: $("level").value,
+    star_seeds: $("star-seeds").checked,
     time: $("time").value,
     crop_choice: $("crop-choice").value,
   };
@@ -462,9 +464,16 @@ function drawLegend(r) {
     tr.appendChild(el("td", {}, item.name));
     const td = el("td"); td.appendChild(buffChip(item.buff)); tr.appendChild(td);
     tr.appendChild(el("td", {}, `x${item.count}`));
+    if (r.show_uses) tr.appendChild(el("td", { class: "use" }, USE_TEXT[item.use] || ""));
     body.appendChild(tr);
   }
+  $("value-msg").textContent = r.value
+    ? `Single-tile crops: about ${r.value.toLocaleString()} gold per day` +
+      (r.show_uses ? ", processed as shown (star quality; the planner code includes it)." : ".")
+    : "";
 }
+
+const USE_TEXT = { raw: "sell raw", preserve: "Preserve Jar", seed: "Seed Collector" };
 
 function drawCoverage(r) {
   const box = $("coverage");

@@ -15,7 +15,7 @@ from errors import InputError
 from geometry import MAX_PLOTS, compact_shape, garden_from_shape
 from options import (DEFAULT_TIME, Options, big_counts_text, buff_list, crop_choice_text,
                      crop_key, crop_list)
-from planner_code import decode, level_in, planner_link
+from planner_code import decode, level_in, planner_link, star_seeds_in
 from service import check, solve
 
 
@@ -36,13 +36,18 @@ def print_grid(layout):
         print(" ".join(line))
 
 
-def print_legend(layout):
+USE_TEXT = {"raw": "sell raw", "preserve": "Preserve Jar", "seed": "Seed Collector"}
+
+
+def print_legend(layout, uses=None):
+    """Crops used; with `uses`, also how to process each (star quality)."""
     used = sorted(set(layout.grid.values()), key=lambda k: (CROPS[k].buff, k))
     counts = {k: sum(1 for v in layout.grid.values() if v == k) for k in used}
     for k in used:
         c = CROPS[k]
         n = counts[k] // (c.size * c.size)
-        print(f"  {k:>2} = {c.name:<20} {c.buff:<8} x{n}")
+        use = f"  -> {USE_TEXT[uses[k]]}" if uses and k in uses else ""
+        print(f"  {k:>2} = {c.name:<20} {c.buff:<8} x{n}{use}")
 
 
 def print_coverage(r):
@@ -84,13 +89,15 @@ def ranking_label(goal, value, crop_choice):
         return f"Different crops in the garden: {value}"
     if goal == "cooking balance":
         return f"Fewest of any main cooking crop: {value}"
-    return f"Crop choice: {crop_choice.capitalize()}"
+    return f"Crop choice: {CROP_CHOICES[crop_choice].split(':')[0]}"
 
 
 def print_solution(r):
     print(f"\nSolved in {r.seconds:.0f}s" + (" (stopped early)" if r.status == "STOPPED" else "")
           + "\n")
-    print_grid(r.layout); print(); print_legend(r.layout)
+    show_uses = r.crop_choice in ("preserves", "seeds", "best")
+    print_grid(r.layout); print(); print_legend(r.layout, r.uses if show_uses else None)
+    print(f"\nSingle-tile crops: about {r.value:,.0f} gold per day")
     print_coverage(r)
     print("\nRanking results:")
     for name, value, proven in r.ranking:
@@ -301,11 +308,14 @@ def ask_output(o, start):
     print("coverage of one buff (Speedy Gro goes on every crop). Enter for none.")
     o.fill = ask("Fertiliser letter",
                  lambda t: crop_key(t, list(FERTILISERS)) if t else "", default="")
-    print("\nThe planner uses your Gardening skill level to estimate star quality.")
+    print("\nYour Gardening skill level and whether you plant star seeds set how many")
+    print("crops come up star quality, which changes what each crop is worth.")
     default = level_in(start.suffix) if start else None
     o.level = ask("Gardening skill level (Enter to skip)",
                   lambda t: whole_number(1, 100)(t) if t else None,
                   default="" if default is None else default)
+    o.star_seeds = ask("Do you plant star seeds", yes_no,
+                       default="y" if star_seeds_in(start.suffix if start else "") else "n")
     print("\nMore time can find a better layout; small gardens finish sooner.")
     print("Most gardens finish well before the limit; the extra time helps the")
     print("hardest ones, such as large gardens with several trees and bushes.")
@@ -333,6 +343,7 @@ def print_summary(o):
     print(f"  Crop choice:    {o.crop_choice}")
     print(f"  Fertiliser:     {FERTILISERS[o.fill] + ' where needed' if o.fill else 'none'}")
     print(f"  Gardening lvl:  {o.level if o.level else 'not set'}")
+    print(f"  Star seeds:     {'no' if o.star_seeds is False else 'yes'}")
     print(f"  Time limit:     {o.time:.0f} s")
 
 
@@ -394,7 +405,9 @@ def options_from_flags(argv):
                    help="how to choose between crops with the same buff (default gold)")
     p.add_argument("--fill", default="",
                    help="fertiliser letter to place wherever needed for 100%% coverage, e.g. H")
-    p.add_argument("--level", type=int, help="gardening skill level for the planner code")
+    p.add_argument("--level", type=int, help="gardening skill level (sets star chance)")
+    p.add_argument("--no-star-seeds", action="store_true",
+                   help="you plant normal seeds, not star seeds")
     p.add_argument("--time", type=float, default=DEFAULT_TIME,
                    help=f"solver seconds (default {DEFAULT_TIME})")
     p.add_argument("--check", action="store_true", help="only report on the --code layout")
@@ -413,7 +426,8 @@ def options_from_flags(argv):
         ranked=buff_list(a.rank, exclude=required),
         exclude=exclude, include=include,
         fill=crop_key(a.fill, list(FERTILISERS)) if a.fill else "",
-        level=a.level, time=a.time, check=a.check, crop_choice=a.crops)
+        level=a.level, star_seeds=False if a.no_star_seeds else None,
+        time=a.time, check=a.check, crop_choice=a.crops)
 
 
 

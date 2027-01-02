@@ -32,9 +32,10 @@ class Options:
     include: list = None      # single-tile crops used at least once
     fill: str = ""            # fertiliser letter to place wherever it's needed for
                               # every crop to have its buff ("" = none)
-    level: int | None = None  # gardening skill level for the planner (None = from code)
+    level: int | None = None  # gardening skill level (None = from the code, else 0)
+    star_seeds: bool | None = None  # planting star seeds (None = from the code, else yes)
     time: float = DEFAULT_TIME  # solver seconds in total
-    crop_choice: str = "gold"   # gold, preserves or cooking (see crops.CROP_CHOICES)
+    crop_choice: str = "gold"   # gold, preserves, seeds, best or cooking (crops.CROP_CHOICES)
     check: bool = False       # only report on the code's layout
 
     def __post_init__(self):
@@ -134,6 +135,8 @@ def options_from_dict(d):
     fill = (d.get("fill") or "").strip()
     o.fill = crop_key(fill, list(FERTILISERS)) if fill else ""
     o.level = _number(d.get("level"), "Gardening level", 1, 100, allow_blank=True)
+    if "star_seeds" in d:
+        o.star_seeds = bool(d["star_seeds"])
     o.time = _number(d.get("time", DEFAULT_TIME), "the time limit", 10, 3600)
     o.crop_choice = crop_choice_text(d.get("crop_choice") or "gold")
     return o
